@@ -3,8 +3,6 @@ package `in`.wizhy.wizhabit.feature.profile
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import `in`.wizhy.wizhabit.core.designsystem.components.AchievementBadgeChip
 import `in`.wizhy.wizhabit.core.designsystem.components.BentoCard
 import `in`.wizhy.wizhabit.core.designsystem.components.StatBentoCard
 import `in`.wizhy.wizhabit.core.designsystem.theme.WizHabitRadius
@@ -45,7 +42,6 @@ import `in`.wizhy.wizhabit.core.designsystem.theme.WizHabitTheme
 import `in`.wizhy.wizhabit.core.designsystem.theme.WizHabitThemeMode
 import `in`.wizhy.wizhabit.data.repository.ProfileScreenData
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProfileScreen(
     state: ProfileScreenData,

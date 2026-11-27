@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import `in`.wizhy.wizhabit.core.database.dao.BackupDao
 import `in`.wizhy.wizhabit.core.database.dao.CategoryDao
 import `in`.wizhy.wizhabit.core.database.dao.GamificationDao
 import `in`.wizhy.wizhabit.core.database.dao.HabitDao
@@ -48,6 +49,7 @@ abstract class WizHabitDatabase : RoomDatabase() {
     abstract fun scheduleDao(): ScheduleDao
     abstract fun reminderDao(): ReminderDao
     abstract fun gamificationDao(): GamificationDao
+    abstract fun backupDao(): BackupDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {

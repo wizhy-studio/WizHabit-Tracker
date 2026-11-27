@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import `in`.wizhy.wizhabit.core.database.WizHabitDatabase
+import `in`.wizhy.wizhabit.core.datastore.UserPreferences
 import `in`.wizhy.wizhabit.core.designsystem.theme.WizHabitTheme
 import `in`.wizhy.wizhabit.core.designsystem.theme.WizHabitThemeMode
 import `in`.wizhy.wizhabit.data.repository.HabitRepository
@@ -47,7 +48,7 @@ class WizHabitShellTest {
             WizHabitTheme(themeMode = WizHabitThemeMode.LIGHT) {
                 WizHabitAppShell(
                     repository = repository,
-                    themeMode = WizHabitThemeMode.LIGHT,
+                    preferences = UserPreferences(themeMode = WizHabitThemeMode.LIGHT.name),
                     onThemeModeChange = {},
                 )
             }

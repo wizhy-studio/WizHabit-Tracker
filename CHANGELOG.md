@@ -4,6 +4,13 @@ All notable changes to **WizHabit** (`in.wizhy.wizhabit`) are documented in this
 
 ## [Unreleased]
 
+### Phase 7 — Settings, Themes and Data Backup (2026-11-28)
+- Added Jetpack DataStore `1.3.0` (`UserPreferencesRepository`) persisting theme mode (`System`/`Light`/`Dark`), 12h/24h time format, first day of week (`Monday`/`Sunday`), daily goal type, reminder toggle & default time, haptic feedback, and sound preferences.
+- Added `kotlinx-serialization-json` `1.11.0` and `BackupManager` / `BackupDao` implementing Storage Access Framework (SAF) local JSON export and restore with SHA-256 checksum validation, version checks, restore preview summary, explicit destructive confirmation, and `database.withTransaction` rollback safety.
+- Built `SettingsScreen` with Appearance, Calendar & Time, Daily Momentum Goal, Reminders & Feedback, Local Backup & Restore, Privacy Policy dialog, and About WizHabit (`BuildConfig.VERSION_NAME`, `support@wizhy.in`).
+- Wired `UserPreferencesRepository` and `BackupManager` into `WizHabitAppContainer`, `MainActivity`, and `WizHabitAppShell`.
+- Cleaned up unused imports in `ProfileScreen.kt` and added `BackupManagerTest`.
+
 ### Phase 6 — Profile, Achievements and Rewards (2026-11-28)
 - Added `observeRecentTransactions` in `XpTransactionDao` and `observeProfileData` in `HabitRepository` (`ProfileModels.kt`).
 - Built `ProfileViewModel` and live `ProfileScreen` (WizHabit offline-first identity, Level & XP progression bar, Daily Streak & Total Check-ins, Streak Shield inventory & history, Weekly Consistency Reward tiers, Earned & Locked Achievements with requirements, Appearance switcher, and Recent XP Ledger).

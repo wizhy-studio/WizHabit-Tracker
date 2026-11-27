@@ -17,6 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import `in`.wizhy.wizhabit.core.datastore.UserPreferences
+import `in`.wizhy.wizhabit.core.datastore.UserPreferencesRepository
 import `in`.wizhy.wizhabit.core.designsystem.components.WizHabitBottomBar
 import `in`.wizhy.wizhabit.core.designsystem.components.WizHabitSnackbarHost
 import `in`.wizhy.wizhabit.core.designsystem.theme.WizHabitTheme
@@ -24,12 +26,14 @@ import `in`.wizhy.wizhabit.core.designsystem.theme.WizHabitThemeMode
 import `in`.wizhy.wizhabit.data.repository.HabitRepository
 import `in`.wizhy.wizhabit.domain.model.Habit
 import `in`.wizhy.wizhabit.domain.model.HabitSchedule
+import `in`.wizhy.wizhabit.feature.backup.BackupManager
 import `in`.wizhy.wizhabit.feature.calendar.CalendarScreen
 import `in`.wizhy.wizhabit.feature.calendar.CalendarViewModel
 import `in`.wizhy.wizhabit.feature.habits.HabitDetailScreen
 import `in`.wizhy.wizhabit.feature.habits.HabitEditorSheet
 import `in`.wizhy.wizhabit.feature.profile.ProfileScreen
 import `in`.wizhy.wizhabit.feature.profile.ProfileViewModel
+import `in`.wizhy.wizhabit.feature.settings.SettingsScreen
 import `in`.wizhy.wizhabit.feature.statistics.StatsScreen
 import `in`.wizhy.wizhabit.feature.statistics.StatsViewModel
 import `in`.wizhy.wizhabit.feature.today.TodayScreen
@@ -40,7 +44,9 @@ import java.time.LocalDate
 @Composable
 fun WizHabitAppShell(
     repository: HabitRepository,
-    themeMode: WizHabitThemeMode,
+    preferences: UserPreferences = UserPreferences(),
+    preferencesRepository: UserPreferencesRepository? = null,
+    backupManager: BackupManager? = null,
     onThemeModeChange: (WizHabitThemeMode) -> Unit,
     deepLinkHabitId: String? = null,
     onConsumeDeepLink: () -> Unit = {},
@@ -67,12 +73,14 @@ fun WizHabitAppShell(
 
     var selectedRouteId by rememberSaveable { mutableStateOf(TopLevelDestination.TODAY.routeId) }
     var selectedHabitId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     var showHabitEditor by rememberSaveable { mutableStateOf(false) }
     var editingHabit by remember { mutableStateOf<Habit?>(null) }
     var editingSchedule by remember { mutableStateOf<HabitSchedule?>(null) }
 
     LaunchedEffect(deepLinkHabitId) {
         if (!deepLinkHabitId.isNullOrBlank()) {
+            showSettings = false
             selectedHabitId = deepLinkHabitId
             onConsumeDeepLink()
         }
@@ -83,160 +91,174 @@ fun WizHabitAppShell(
 
     val currentDestination = TopLevelDestination.fromRouteId(selectedRouteId)
 
-    if (selectedHabitId != null) {
-        val detailFlow = remember(selectedHabitId) {
-            repository.observeHabitDetail(selectedHabitId!!, LocalDate.now())
+    when {
+        showSettings && backupManager != null && preferencesRepository != null -> {
+            BackHandler { showSettings = false }
+            SettingsScreen(
+                preferences = preferences,
+                backupManager = backupManager,
+                onBack = { showSettings = false },
+                onThemeModeChange = onThemeModeChange,
+                onUse24HourChange = { v -> scope.launch { preferencesRepository.setUse24HourFormat(v) } },
+                onFirstDayOfWeekChange = { d -> scope.launch { preferencesRepository.setFirstDayOfWeek(d) } },
+                onDailyGoalChange = { g -> scope.launch { preferencesRepository.setDailyGoalType(g) } },
+                onRemindersEnabledChange = { e -> scope.launch { preferencesRepository.setRemindersEnabled(e) } },
+                onDefaultReminderTimeChange = { h, m ->
+                    scope.launch { preferencesRepository.setDefaultReminderTime(h, m) }
+                },
+                onHapticChange = { h -> scope.launch { preferencesRepository.setHapticFeedbackEnabled(h) } },
+                onSoundChange = { s -> scope.launch { preferencesRepository.setSoundEnabled(s) } },
+                onShowMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
+            )
         }
-        val detail by detailFlow.collectAsStateWithLifecycle(initialValue = null)
 
-        BackHandler {
-            selectedHabitId = null
-        }
+        selectedHabitId != null -> {
+            val detailFlow = remember(selectedHabitId) {
+                repository.observeHabitDetail(selectedHabitId!!, LocalDate.now())
+            }
+            val detail by detailFlow.collectAsStateWithLifecycle(initialValue = null)
 
-        HabitDetailScreen(
-            detail = detail,
-            onBack = { selectedHabitId = null },
-            onEdit = {
-                editingHabit = detail?.habit
-                editingSchedule = detail?.schedule
-                showHabitEditor = true
-            },
-            onToggleBinary = {
-                selectedHabitId?.let { todayViewModel.toggleBinary(it) }
-            },
-            onAddMeasurableIncrement = { delta ->
-                selectedHabitId?.let { todayViewModel.addMeasurableIncrement(it, delta) }
-            },
-            onUndoLastEntry = {
-                selectedHabitId?.let { todayViewModel.undoLastMeasurableEntry(it) }
-            },
-            onTogglePause = {
-                selectedHabitId?.let { id ->
-                    scope.launch { repository.togglePauseHabit(id) }
-                }
-            },
-            onToggleArchive = {
-                val habit = detail?.habit
-                if (habit != null) {
-                    scope.launch {
-                        if (habit.isArchived) {
-                            repository.restoreHabit(habit.id)
-                            snackbarHostState.showSnackbar("Restored \"${habit.name}\"")
-                        } else {
-                            repository.archiveHabit(habit.id)
+            BackHandler { selectedHabitId = null }
+
+            HabitDetailScreen(
+                detail = detail,
+                onBack = { selectedHabitId = null },
+                onEdit = {
+                    editingHabit = detail?.habit
+                    editingSchedule = detail?.schedule
+                    showHabitEditor = true
+                },
+                onToggleBinary = { selectedHabitId?.let { todayViewModel.toggleBinary(it) } },
+                onAddMeasurableIncrement = { delta ->
+                    selectedHabitId?.let { todayViewModel.addMeasurableIncrement(it, delta) }
+                },
+                onUndoLastEntry = {
+                    selectedHabitId?.let { todayViewModel.undoLastMeasurableEntry(it) }
+                },
+                onTogglePause = {
+                    selectedHabitId?.let { id -> scope.launch { repository.togglePauseHabit(id) } }
+                },
+                onToggleArchive = {
+                    val habit = detail?.habit
+                    if (habit != null) {
+                        scope.launch {
+                            if (habit.isArchived) {
+                                repository.restoreHabit(habit.id)
+                                snackbarHostState.showSnackbar("Restored \"${habit.name}\"")
+                            } else {
+                                repository.archiveHabit(habit.id)
+                                selectedHabitId = null
+                                snackbarHostState.showSnackbar("Archived \"${habit.name}\"")
+                            }
+                        }
+                    }
+                },
+                onDelete = { deleteHistory ->
+                    val id = selectedHabitId
+                    if (id != null) {
+                        scope.launch {
+                            repository.deleteHabit(id, deleteHistory)
                             selectedHabitId = null
-                            snackbarHostState.showSnackbar("Archived \"${habit.name}\"")
+                            snackbarHostState.showSnackbar("Habit deleted")
                         }
                     }
-                }
-            },
-            onDelete = { deleteHistory ->
-                val id = selectedHabitId
-                if (id != null) {
+                },
+                onAddReminder = { hour, minute, daysMask, message ->
+                    val id = selectedHabitId ?: return@HabitDetailScreen
                     scope.launch {
-                        repository.deleteHabit(id, deleteHistory)
-                        selectedHabitId = null
-                        snackbarHostState.showSnackbar("Habit deleted")
+                        repository.saveReminder(
+                            habitId = id,
+                            hour = hour,
+                            minute = minute,
+                            daysOfWeekMask = daysMask,
+                            message = message,
+                        )
+                        snackbarHostState.showSnackbar("Reminder scheduled")
                     }
-                }
-            },
-            onAddReminder = { hour, minute, daysMask, message ->
-                val id = selectedHabitId ?: return@HabitDetailScreen
-                scope.launch {
-                    repository.saveReminder(
-                        habitId = id,
-                        hour = hour,
-                        minute = minute,
-                        daysOfWeekMask = daysMask,
-                        message = message,
-                    )
-                    snackbarHostState.showSnackbar("Reminder scheduled")
-                }
-            },
-            onToggleReminder = { reminderId ->
-                scope.launch { repository.toggleReminderEnabled(reminderId) }
-            },
-            onDeleteReminder = { reminderId ->
-                scope.launch { repository.deleteReminder(reminderId) }
-            },
-        )
-    } else {
-        BackHandler(enabled = currentDestination != TopLevelDestination.TODAY) {
-            selectedRouteId = TopLevelDestination.TODAY.routeId
+                },
+                onToggleReminder = { reminderId ->
+                    scope.launch { repository.toggleReminderEnabled(reminderId) }
+                },
+                onDeleteReminder = { reminderId ->
+                    scope.launch { repository.deleteReminder(reminderId) }
+                },
+            )
         }
 
-        Scaffold(
-            modifier = modifier.fillMaxSize(),
-            containerColor = WizHabitTheme.colors.background,
-            snackbarHost = { WizHabitSnackbarHost(hostState = snackbarHostState) },
-            bottomBar = {
-                WizHabitBottomBar(
-                    items = TopLevelDestination.entries.map { it.toNavBarItem() },
-                    selectedRouteId = currentDestination.routeId,
-                    onSelect = { routeId ->
-                        if (routeId != selectedRouteId) {
-                            selectedRouteId = routeId
-                        }
-                    },
-                    onAddHabitClick = {
-                        editingHabit = null
-                        editingSchedule = null
-                        showHabitEditor = true
-                    },
-                )
-            },
-        ) { innerPadding ->
-            Crossfade(
-                targetState = currentDestination,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = innerPadding.calculateTopPadding()),
-                label = "main_tab_crossfade",
-            ) { destination ->
-                when (destination) {
-                    TopLevelDestination.TODAY -> TodayScreen(
-                        state = dashboardState,
-                        archivedHabits = archivedHabits,
-                        onToggleBinary = todayViewModel::toggleBinary,
-                        onAddMeasurableIncrement = todayViewModel::addMeasurableIncrement,
-                        onUndoMeasurableEntry = todayViewModel::undoLastMeasurableEntry,
-                        onMoveHabit = todayViewModel::moveHabit,
-                        onRestoreArchived = { id ->
-                            todayViewModel.restoreHabit(id)
-                            scope.launch { snackbarHostState.showSnackbar("Habit restored") }
+        else -> {
+            BackHandler(enabled = currentDestination != TopLevelDestination.TODAY) {
+                selectedRouteId = TopLevelDestination.TODAY.routeId
+            }
+
+            Scaffold(
+                modifier = modifier.fillMaxSize(),
+                containerColor = WizHabitTheme.colors.background,
+                snackbarHost = { WizHabitSnackbarHost(hostState = snackbarHostState) },
+                bottomBar = {
+                    WizHabitBottomBar(
+                        items = TopLevelDestination.entries.map { it.toNavBarItem() },
+                        selectedRouteId = currentDestination.routeId,
+                        onSelect = { routeId ->
+                            if (routeId != selectedRouteId) {
+                                selectedRouteId = routeId
+                            }
                         },
-                        onHabitClick = { id -> selectedHabitId = id },
                         onAddHabitClick = {
                             editingHabit = null
                             editingSchedule = null
                             showHabitEditor = true
                         },
                     )
-                    TopLevelDestination.CALENDAR -> CalendarScreen(
-                        state = calendarState,
-                        onPreviousMonth = calendarViewModel::previousMonth,
-                        onNextMonth = calendarViewModel::nextMonth,
-                        onJumpToToday = calendarViewModel::jumpToToday,
-                        onSelectDate = calendarViewModel::selectDate,
-                        onToggleBinary = calendarViewModel::toggleBinaryOnSelectedDate,
-                        onAddMeasurableIncrement = calendarViewModel::addMeasurableOnSelectedDate,
-                        onUndoMeasurableEntry = calendarViewModel::undoMeasurableOnSelectedDate,
-                        onHabitClick = { id -> selectedHabitId = id },
-                    )
-                    TopLevelDestination.STATS -> StatsScreen(
-                        state = statsState,
-                        onHabitClick = { id -> selectedHabitId = id },
-                    )
-                    TopLevelDestination.PROFILE -> ProfileScreen(
-                        state = profileState,
-                        currentThemeMode = themeMode,
-                        onThemeModeChange = onThemeModeChange,
-                        onOpenSettings = {
-                            scope.launch {
-                                snackbarHostState.showSnackbar("Full Settings & Local Backup coming in Phase 7")
-                            }
-                        },
-                    )
+                },
+            ) { innerPadding ->
+                Crossfade(
+                    targetState = currentDestination,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = innerPadding.calculateTopPadding()),
+                    label = "main_tab_crossfade",
+                ) { destination ->
+                    when (destination) {
+                        TopLevelDestination.TODAY -> TodayScreen(
+                            state = dashboardState,
+                            archivedHabits = archivedHabits,
+                            onToggleBinary = todayViewModel::toggleBinary,
+                            onAddMeasurableIncrement = todayViewModel::addMeasurableIncrement,
+                            onUndoMeasurableEntry = todayViewModel::undoLastMeasurableEntry,
+                            onMoveHabit = todayViewModel::moveHabit,
+                            onRestoreArchived = { id ->
+                                todayViewModel.restoreHabit(id)
+                                scope.launch { snackbarHostState.showSnackbar("Habit restored") }
+                            },
+                            onHabitClick = { id -> selectedHabitId = id },
+                            onAddHabitClick = {
+                                editingHabit = null
+                                editingSchedule = null
+                                showHabitEditor = true
+                            },
+                        )
+                        TopLevelDestination.CALENDAR -> CalendarScreen(
+                            state = calendarState,
+                            onPreviousMonth = calendarViewModel::previousMonth,
+                            onNextMonth = calendarViewModel::nextMonth,
+                            onJumpToToday = calendarViewModel::jumpToToday,
+                            onSelectDate = calendarViewModel::selectDate,
+                            onToggleBinary = calendarViewModel::toggleBinaryOnSelectedDate,
+                            onAddMeasurableIncrement = calendarViewModel::addMeasurableOnSelectedDate,
+                            onUndoMeasurableEntry = calendarViewModel::undoMeasurableOnSelectedDate,
+                            onHabitClick = { id -> selectedHabitId = id },
+                        )
+                        TopLevelDestination.STATS -> StatsScreen(
+                            state = statsState,
+                            onHabitClick = { id -> selectedHabitId = id },
+                        )
+                        TopLevelDestination.PROFILE -> ProfileScreen(
+                            state = profileState,
+                            currentThemeMode = preferences.resolvedThemeMode(),
+                            onThemeModeChange = onThemeModeChange,
+                            onOpenSettings = { showSettings = true },
+                        )
+                    }
                 }
             }
         }

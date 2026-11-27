@@ -1,5 +1,13 @@
 # WizHabit — QA Report
 
+## Phase 7 — Settings, Themes and Data Backup (2026-11-28)
+| Check | Status | Notes |
+|---|---|---|
+| Debug APK Build (`.\gradlew.bat assembleDebug`) | PASS | DataStore `1.3.0`, Serialization `1.11.0`, `SettingsScreen`, `BackupManager` |
+| JVM Unit Tests (`.\gradlew.bat testDebugUnitTest`) | PASS | All JVM suites passed |
+| Instrumented Test Compilation (`compileDebugAndroidTestKotlin`) | PASS | `BackupManagerTest`, `HabitRepositoryTest`, `WizHabitShellTest` compiled |
+| Instrumented Device Execution (`connectedDebugAndroidTest`) | NOT TESTED | No emulator/device attached in Phase 7 |
+
 ## Phase 6 — Profile, Achievements and Rewards (2026-11-28)
 | Check | Status | Notes |
 |---|---|---|
