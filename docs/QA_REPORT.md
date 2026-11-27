@@ -1,5 +1,13 @@
 # WizHabit — QA Report
 
+## Phase 1 — Visual Foundation and Application Shell (2026-11-27)
+| Check | Status | Notes |
+|---|---|---|
+| Debug APK Build (`.\gradlew.bat assembleDebug`) | PASS | Built cleanly with AGP 9.0.1, Kotlin 2.3.20, Compose BOM 2026.03.01 |
+| JVM Unit Tests (`.\gradlew.bat testDebugUnitTest`) | PASS | `Phase1DesignAndNavigationTest` (4 tests) passed |
+| Compose UI Test Compilation (`compileDebugAndroidTestKotlin`) | PASS | `WizHabitShellTest` compiled cleanly |
+| Instrumented Device Execution (`connectedDebugAndroidTest`) | NOT TESTED | No emulator/device attached in Phase 1 |
+
 ## Phase 0 — Project Audit and Setup (2026-11-27)
 | Check | Status | Notes |
 |---|---|---|
