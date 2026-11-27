@@ -66,7 +66,7 @@ object ReminderNotificationHelper {
 
         val bodyText = message.trim().ifEmpty { "Time to check in on your habit." }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_wizhabit)
             .setContentTitle(habitName)
             .setContentText(bodyText)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

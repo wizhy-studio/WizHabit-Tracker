@@ -1,5 +1,15 @@
 # WizHabit — QA Report
 
+## Phase 11 — Production Readiness and Google Play Preparation (2026-11-28)
+| Check | Status | Notes |
+|---|---|---|
+| Release Build (`assembleRelease` with R8 & resource shrinking) | PASS | `app-release.apk` generated and signed |
+| Signed App Bundle (`bundleRelease`) | PASS | `app-release.aab` generated and signed |
+| Release Vital Lint (`lintVitalRelease`) | PASS | Passed during release build |
+| JVM Unit Tests (`testDebugUnitTest`) | PASS | All JVM unit test suites passed |
+| Keystore & Secrets Exclusion | PASS | `wizhabit-upload.jks` and `keystore.properties` verified git-ignored |
+| Play Console Upload / Store Publication | NOT TESTED | Requires external Play Console upload, live privacy URL, and store graphics |
+
 ## Phase 10 — Data Integrity, Security and Edge-Case QA (2026-11-28)
 | Check | Status | Notes |
 |---|---|---|

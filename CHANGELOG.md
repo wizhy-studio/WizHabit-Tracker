@@ -4,6 +4,13 @@ All notable changes to **WizHabit** (`in.wizhy.wizhabit`) are documented in this
 
 ## [Unreleased]
 
+### Phase 11 — Production Readiness and Google Play Preparation (2026-11-28)
+- Enabled R8 minification (`isMinifyEnabled = true`), resource shrinking (`isShrinkResources = true`), and `app/proguard-rules.pro` (Room, Kotlinx Serialization, Log stripping) for `release` builds.
+- Configured release signing via git-ignored `keystore.properties` and generated local upload keystore `wizhabit-upload.jks`.
+- Created original WizHabit adaptive icon (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`), splash background (`colors.xml`, `themes.xml`), and monochrome notification icon (`ic_stat_wizhabit.xml`).
+- Finalized `docs/PRIVACY.md`, `docs/BUILD_GUIDE.md`, and `docs/GOOGLE_PLAY_RELEASE.md` (ASO listing copy, Data Safety, Content Rating, Target Audience, Ads declaration, and closed-testing track guidance).
+- Built and verified signed `app-release.apk` and signed `app-release.aab` (`testDebugUnitTest`, `lintVitalRelease`, `minifyReleaseWithR8`, `assembleRelease`, `bundleRelease`).
+
 ### Phase 10 — Data Integrity, Security and Edge-Case QA (2026-11-28)
 - Hardened `AndroidManifest.xml` by setting `android:allowBackup="false"` so personal habit data is never auto-backed up to cloud (offline-first V1).
 - Added Room `MigrationTestHelper` (`WizHabitMigrationTest`) verifying `1 -> 3` upgrades preserve existing data, and configured `androidTest` schema assets in `app/build.gradle.kts`.
