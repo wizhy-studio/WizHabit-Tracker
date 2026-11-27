@@ -24,7 +24,8 @@ import `in`.wizhy.wizhabit.core.designsystem.theme.WizHabitThemeMode
 import `in`.wizhy.wizhabit.data.repository.HabitRepository
 import `in`.wizhy.wizhabit.domain.model.Habit
 import `in`.wizhy.wizhabit.domain.model.HabitSchedule
-import `in`.wizhy.wizhabit.feature.calendar.CalendarPlaceholderScreen
+import `in`.wizhy.wizhabit.feature.calendar.CalendarScreen
+import `in`.wizhy.wizhabit.feature.calendar.CalendarViewModel
 import `in`.wizhy.wizhabit.feature.habits.HabitDetailScreen
 import `in`.wizhy.wizhabit.feature.habits.HabitEditorSheet
 import `in`.wizhy.wizhabit.feature.profile.ProfilePlaceholderScreen
@@ -46,7 +47,11 @@ fun WizHabitAppShell(
     val todayViewModel: TodayViewModel = viewModel(
         factory = TodayViewModel.Factory(repository),
     )
+    val calendarViewModel: CalendarViewModel = viewModel(
+        factory = CalendarViewModel.Factory(repository),
+    )
     val dashboardState by todayViewModel.dashboardState.collectAsStateWithLifecycle()
+    val calendarState by calendarViewModel.uiState.collectAsStateWithLifecycle()
     val categories by todayViewModel.categories.collectAsStateWithLifecycle()
     val archivedHabits by todayViewModel.archivedHabits.collectAsStateWithLifecycle()
 
@@ -197,7 +202,17 @@ fun WizHabitAppShell(
                             showHabitEditor = true
                         },
                     )
-                    TopLevelDestination.CALENDAR -> CalendarPlaceholderScreen()
+                    TopLevelDestination.CALENDAR -> CalendarScreen(
+                        state = calendarState,
+                        onPreviousMonth = calendarViewModel::previousMonth,
+                        onNextMonth = calendarViewModel::nextMonth,
+                        onJumpToToday = calendarViewModel::jumpToToday,
+                        onSelectDate = calendarViewModel::selectDate,
+                        onToggleBinary = calendarViewModel::toggleBinaryOnSelectedDate,
+                        onAddMeasurableIncrement = calendarViewModel::addMeasurableOnSelectedDate,
+                        onUndoMeasurableEntry = calendarViewModel::undoMeasurableOnSelectedDate,
+                        onHabitClick = { id -> selectedHabitId = id },
+                    )
                     TopLevelDestination.STATS -> StatsPlaceholderScreen()
                     TopLevelDestination.PROFILE -> ProfilePlaceholderScreen(
                         currentThemeMode = themeMode,

@@ -11,8 +11,12 @@ import `in`.wizhy.wizhabit.core.database.entity.ReminderEntity
 import `in`.wizhy.wizhabit.core.database.entity.XPTransactionEntity
 import `in`.wizhy.wizhabit.core.notifications.NoOpReminderController
 import `in`.wizhy.wizhabit.core.notifications.ReminderController
+import `in`.wizhy.wizhabit.domain.calculation.CalendarHistoryCalculator
+import `in`.wizhy.wizhabit.domain.calculation.CalendarMonthCell
+import `in`.wizhy.wizhabit.domain.calculation.HeatmapDayCell
 import `in`.wizhy.wizhabit.domain.calculation.ScheduleEvaluator
 import `in`.wizhy.wizhabit.domain.model.Category
+import `in`.wizhy.wizhabit.domain.model.DayStatus
 import `in`.wizhy.wizhabit.domain.model.Habit
 import `in`.wizhy.wizhabit.domain.model.HabitDetailData
 import `in`.wizhy.wizhabit.domain.model.HabitLog
@@ -329,7 +333,8 @@ class HabitRepository(
         reminderController.cancel(reminderId)
     }
 
-    suspend fun toggleBinaryCompletion(habitId: String, date: LocalDate) {
+    suspend fun toggleBinaryCompletion(habitId: String, date: LocalDate, today: LocalDate = LocalDate.now()) {
+        if (date.isAfter(today)) return
         database.withTransaction {
             val habit = habitDao.getHabitById(habitId) ?: return@withTransaction
             val dateStr = date.toString()
@@ -369,8 +374,8 @@ class HabitRepository(
         }
     }
 
-    suspend fun addMeasurableProgress(habitId: String, date: LocalDate, delta: Double) {
-        if (delta <= 0.0) return
+    suspend fun addMeasurableProgress(habitId: String, date: LocalDate, delta: Double, today: LocalDate = LocalDate.now()) {
+        if (delta <= 0.0 || date.isAfter(today)) return
         database.withTransaction {
             val habit = habitDao.getHabitById(habitId) ?: return@withTransaction
             val dateStr = date.toString()
@@ -425,7 +430,8 @@ class HabitRepository(
         }
     }
 
-    suspend fun undoLastProgressEntry(habitId: String, date: LocalDate) {
+    suspend fun undoLastProgressEntry(habitId: String, date: LocalDate, today: LocalDate = LocalDate.now()) {
+        if (date.isAfter(today)) return
         database.withTransaction {
             val habit = habitDao.getHabitById(habitId) ?: return@withTransaction
             val dateStr = date.toString()
@@ -510,6 +516,97 @@ class HabitRepository(
                     habitDao.update(entity.copy(sortOrder = idx))
                 }
             }
+        }
+    }
+
+    fun observeCalendarScreenState(
+        yearMonth: YearMonth,
+        selectedDate: LocalDate,
+        today: LocalDate,
+    ): Flow<CalendarScreenData> {
+        val yearStart = LocalDate.of(yearMonth.year, 1, 1)
+        val yearEnd = LocalDate.of(yearMonth.year, 12, 31)
+        val rangeStart = minOf(yearStart, yearMonth.atDay(1)).toString()
+        val rangeEnd = maxOf(yearEnd, yearMonth.atEndOfMonth()).toString()
+
+        return combine(
+            habitDao.observeAllHabits(),
+            categoryDao.observeAll(),
+            scheduleDao.observeAll(),
+            logDao.observeLogsInRange(rangeStart, rangeEnd),
+            xpDao.observeXpForDate(selectedDate.toString()),
+        ) { values ->
+            @Suppress("UNCHECKED_CAST")
+            val allHabitEntities = values[0] as List<HabitEntity>
+            @Suppress("UNCHECKED_CAST")
+            val categoryEntities = values[1] as List<CategoryEntity>
+            @Suppress("UNCHECKED_CAST")
+            val scheduleEntities = values[2] as List<HabitScheduleEntity>
+            @Suppress("UNCHECKED_CAST")
+            val rangeLogEntities = values[3] as List<HabitLogEntity>
+            val selectedDateXp = values[4] as Int
+
+            val habits = allHabitEntities.map { it.toDomain() }
+            val categoriesById = categoryEntities.associate { it.id to it.toDomain() }
+            val schedulesByHabitId = scheduleEntities.associate { it.habitId to it.toDomain() }
+            val rangeLogs = rangeLogEntities.map { it.toDomain() }
+            val logsByDate = rangeLogs.groupBy { it.date }
+
+            val monthGrid = CalendarHistoryCalculator.buildMonthGrid(
+                yearMonth = yearMonth,
+                selectedDate = selectedDate,
+                today = today,
+                habits = habits,
+                schedulesByHabitId = schedulesByHabitId,
+                logsByDate = logsByDate,
+            )
+
+            val completedCountByDate = rangeLogs
+                .filter { it.isCompleted }
+                .groupBy { it.date }
+                .mapValues { (_, list) -> list.size }
+            val maxObserved = completedCountByDate.values.maxOrNull() ?: 4
+            val yearlyHeatmap = CalendarHistoryCalculator.buildYearlyHeatmap(
+                year = yearMonth.year,
+                today = today,
+                completedCountByDate = completedCountByDate,
+                maxObservedCount = maxObserved,
+            )
+
+            val selectedDayLogs = logsByDate[selectedDate].orEmpty().associateBy { it.habitId }
+            val selectedDayItems = habits.mapNotNull { habit ->
+                val log = selectedDayLogs[habit.id]
+                val schedule = schedulesByHabitId[habit.id] ?: defaultScheduleFor(habit)
+                val isScheduled = !habit.isArchived && !habit.isPaused &&
+                    ScheduleEvaluator.isScheduledOn(schedule, selectedDate)
+                if (!isScheduled && log == null) return@mapNotNull null
+
+                val status = CalendarHistoryCalculator.evaluateStatusForDate(
+                    habit = habit,
+                    schedule = schedule,
+                    date = selectedDate,
+                    today = today,
+                    isCompleted = log?.isCompleted == true,
+                )
+                CalendarDayHabitItem(
+                    habit = habit,
+                    category = categoriesById[habit.categoryId],
+                    log = log,
+                    status = status,
+                )
+            }
+
+            CalendarScreenData(
+                yearMonth = yearMonth,
+                selectedDate = selectedDate,
+                today = today,
+                isEditable = CalendarHistoryCalculator.isDateEditable(selectedDate, today),
+                selectedDateXp = selectedDateXp,
+                monthGrid = monthGrid,
+                yearlyHeatmap = yearlyHeatmap,
+                yearTotalCompletions = completedCountByDate.filterKeys { it.year == yearMonth.year }.values.sum(),
+                selectedDayHabits = selectedDayItems,
+            )
         }
     }
 

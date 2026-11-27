@@ -4,6 +4,12 @@ All notable changes to **WizHabit** (`in.wizhy.wizhabit`) are documented in this
 
 ## [Unreleased]
 
+### Phase 4 — Calendar and Habit History (2026-11-28)
+- Implemented `CalendarHistoryCalculator` for month grids (including leap-year Feb 29 and year boundaries), yearly 52/53-week activity heatmap intensity levels, and future-date editability checks.
+- Added `observeAllHabits` in `HabitDao` and `observeCalendarScreenState` in `HabitRepository`, plus repository-level guards blocking completion edits on future dates.
+- Built `CalendarViewModel` and live `CalendarScreen` with month/year navigation, Today quick jump, completion indicators, horizontally scrollable yearly heatmap, and selected-day history with safe past/today completion corrections and future-date lock.
+- Added `CalendarHistoryCalculatorTest` (JVM) and historical correction / future-date block tests in `HabitRepositoryTest`.
+
 ### Phase 3 — Flexible Scheduling and Notifications (2026-11-27)
 - Implemented pure-Kotlin `ScheduleEvaluator` (`DAILY`, `WEEKDAYS`, `TIMES_PER_WEEK`, `TIMES_PER_MONTH`, `EVERY_N_DAYS`, `CUSTOM`), `DayStatus` (`COMPLETED`, `SCHEDULED`, `MISSED`, `REST_DAY`, `FUTURE`), period progress calculation, and timezone-aware `nextReminderTrigger`.
 - Upgraded `WizHabitDatabase` from v1 to v2 with explicit `MIGRATION_1_2` (`habit_schedules` and `reminders` tables + exported schema `2.json`).

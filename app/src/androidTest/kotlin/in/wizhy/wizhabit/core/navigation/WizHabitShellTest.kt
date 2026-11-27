@@ -56,7 +56,7 @@ class WizHabitShellTest {
         composeRule.onNodeWithText("Start Your First Habit").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription("Calendar").performClick()
-        composeRule.onNodeWithText("History & Consistency").assertIsDisplayed()
+        composeRule.onNodeWithText("Calendar & History").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription("Stats").performClick()
         composeRule.onNodeWithText("Your Progress").assertIsDisplayed()

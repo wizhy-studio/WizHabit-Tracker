@@ -195,4 +195,32 @@ class HabitRepositoryTest {
         repository.archiveHabit(habitId)
         assertTrue(cancelledIds.count { it == reminder.id } >= 2)
     }
+
+    @Test
+    fun calendarHistory_allowsPastCorrectionAndBlocksFutureEdits() = runBlocking {
+        val yesterday = today.minusDays(1)
+        val tomorrow = today.plusDays(1)
+        val habitId = repository.saveHabit(
+            existingHabitId = null,
+            name = "Journal",
+            description = "",
+            categoryId = "cat_mindfulness",
+            iconKey = "mind",
+            colorHex = 0xFF3B6E52L,
+            trackingType = TrackingType.BINARY,
+            targetValue = 1.0,
+            unit = "",
+            incrementValue = 1.0,
+            startDate = yesterday,
+            endDate = null,
+        )
+
+        // Past correction works
+        repository.toggleBinaryCompletion(habitId, yesterday, today)
+        assertNotNull(database.habitLogDao().getLog(habitId, yesterday.toString()))
+
+        // Future date edit is blocked
+        repository.toggleBinaryCompletion(habitId, tomorrow, today)
+        assertNull(database.habitLogDao().getLog(habitId, tomorrow.toString()))
+    }
 }

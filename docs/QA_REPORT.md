@@ -1,5 +1,13 @@
 # WizHabit — QA Report
 
+## Phase 4 — Calendar and Habit History (2026-11-28)
+| Check | Status | Notes |
+|---|---|---|
+| Debug APK Build (`.\gradlew.bat assembleDebug`) | PASS | Live `CalendarScreen` + `CalendarViewModel` integrated into `WizHabitAppShell` |
+| JVM Unit Tests (`.\gradlew.bat testDebugUnitTest`) | PASS | `CalendarHistoryCalculatorTest` (leap years, year boundaries, heatmap, future lock) + prior suites passed |
+| Instrumented Test Compilation (`compileDebugAndroidTestKotlin`) | PASS | `HabitRepositoryTest` + `WizHabitShellTest` compiled |
+| Instrumented Device Execution (`connectedDebugAndroidTest`) | NOT TESTED | No emulator/device attached in Phase 4 |
+
 ## Phase 3 — Flexible Scheduling and Notifications (2026-11-27)
 | Check | Status | Notes |
 |---|---|---|
