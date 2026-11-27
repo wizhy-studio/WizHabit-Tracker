@@ -48,6 +48,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -474,7 +475,7 @@ fun HabitDetailScreen(
             initialMinute = defaultReminderMinute.coerceIn(0, 59),
             is24Hour = use24HourFormat,
         )
-        var selectedMask by remember { mutableStateOf(HabitSchedule.ALL_DAYS_MASK) }
+        var selectedMask by remember { mutableIntStateOf(HabitSchedule.ALL_DAYS_MASK) }
         var messageText by remember { mutableStateOf("") }
 
         AlertDialog(

@@ -1,5 +1,13 @@
 # WizHabit — QA Report
 
+## Phase 9 — Accessibility, Performance and Device QA (2026-11-28)
+| Check | Status | Notes |
+|---|---|---|
+| Android Lint (`.\gradlew.bat lintDebug`) | PASS | 0 errors; fixed `AutoboxingStateCreation` & `DefaultLocale` warnings |
+| Touch-Target & Accessibility Audit | PASS | `CompletionSquircle` (48dp), `CalendarDayCell` (42x48dp), Undo buttons (48dp), semantic descriptions verified |
+| Debug Build & JVM Unit Tests | PASS | `assembleDebug` + `testDebugUnitTest` + `compileDebugAndroidTestKotlin` passed |
+| Physical Device / Emulator Execution | NOT TESTED | No physical device or AVD emulator available in current environment |
+
 ## Phase 8 — Integration and UI/UX Polish (2026-11-28)
 | Check | Status | Notes |
 |---|---|---|

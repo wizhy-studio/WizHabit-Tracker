@@ -4,6 +4,12 @@ All notable changes to **WizHabit** (`in.wizhy.wizhabit`) are documented in this
 
 ## [Unreleased]
 
+### Phase 9 — Accessibility, Performance and Device QA (2026-11-28)
+- Executed `.\gradlew.bat lintDebug` (0 errors; reviewed warnings & hints).
+- Increased touch targets to 48dp minimum on `CalendarDayCell` (`42dp x 48dp`) and undo `IconButton`s in `TodayScreen` and `CalendarScreen`.
+- Resolved `AutoboxingStateCreation` (`mutableIntStateOf`) in `HabitEditorSheet` and `HabitDetailScreen`, and `DefaultLocale` in `HabitModels.formatQuantity`.
+- Audited database indexes, LazyColumn keys, Light/Dark contrast tokens, and WorkManager battery-conscious scheduling.
+
 ### Phase 8 — Integration and UI/UX Polish (2026-11-28)
 - Wired live `UserPreferences` (`dailyGoalType`, `firstDayOfWeek`, `use24HourFormat`, `hapticFeedbackEnabled`, `remindersEnabled`, `defaultReminderHour`/`Minute`) end-to-end across `TodayViewModel`, `CalendarViewModel`, `StatsViewModel`, `ProfileViewModel`, `HabitRepository`, and `ReminderWorker`.
 - Updated `CalendarScreen` weekday headers to dynamically reflect Monday vs Sunday first day of week.

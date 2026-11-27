@@ -505,7 +505,7 @@ private fun TodayHabitCard(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     if (item.currentProgress > 0.0) {
-                        IconButton(onClick = onUndoLast, modifier = Modifier.size(40.dp)) {
+                        IconButton(onClick = onUndoLast, modifier = Modifier.size(48.dp)) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Undo,
                                 contentDescription = "Undo last ${habit.name} entry",

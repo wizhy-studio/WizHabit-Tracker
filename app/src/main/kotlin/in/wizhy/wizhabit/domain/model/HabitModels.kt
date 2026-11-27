@@ -162,7 +162,7 @@ object HabitCatalog {
         return if (value % 1.0 == 0.0) {
             value.toLong().toString()
         } else {
-            String.format("%.1f", value)
+            String.format(java.util.Locale.getDefault(), "%.1f", value)
         }
     }
 }

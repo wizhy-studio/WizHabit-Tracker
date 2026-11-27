@@ -34,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -114,7 +115,7 @@ fun HabitEditorSheet(
         mutableStateOf(existingSchedule?.scheduleType ?: ScheduleType.DAILY)
     }
     var daysOfWeekMask by rememberSaveable {
-        mutableStateOf(existingSchedule?.daysOfWeekMask ?: HabitSchedule.ALL_DAYS_MASK)
+        mutableIntStateOf(existingSchedule?.daysOfWeekMask ?: HabitSchedule.ALL_DAYS_MASK)
     }
     var scheduleTargetText by rememberSaveable {
         mutableStateOf((existingSchedule?.targetCount ?: 3).toString())

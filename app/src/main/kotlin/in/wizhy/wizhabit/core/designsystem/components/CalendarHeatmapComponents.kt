@@ -56,7 +56,7 @@ fun CalendarDayCell(
 
     Surface(
         modifier = modifier
-            .size(40.dp)
+            .size(width = 42.dp, height = 48.dp)
             .clip(WizHabitRadius.sm)
             .clickable(onClick = onClick)
             .semantics {
