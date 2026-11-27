@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +52,7 @@ import `in`.wizhy.wizhabit.core.datastore.UserPreferences
 import `in`.wizhy.wizhabit.core.designsystem.components.BentoCard
 import `in`.wizhy.wizhabit.core.designsystem.components.WizHabitPrimaryButton
 import `in`.wizhy.wizhabit.core.designsystem.components.WizHabitSecondaryButton
+import `in`.wizhy.wizhabit.core.designsystem.components.WizHabitSnackbarHost
 import `in`.wizhy.wizhabit.core.designsystem.theme.WizHabitSpacing
 import `in`.wizhy.wizhabit.core.designsystem.theme.WizHabitTheme
 import `in`.wizhy.wizhabit.core.designsystem.theme.WizHabitThemeMode
@@ -84,6 +86,12 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val localSnackbarHostState = remember { SnackbarHostState() }
+
+    val notify: (String) -> Unit = { msg ->
+        scope.launch { localSnackbarHostState.showSnackbar(msg) }
+        onShowMessage(msg)
+    }
 
     var showDefaultTimeDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
@@ -107,9 +115,9 @@ fun SettingsScreen(
                     } ?: error("Unable to open destination file")
                 }
             }.onSuccess {
-                onShowMessage("Backup exported successfully")
+                notify("Backup exported successfully")
             }.onFailure {
-                onShowMessage("Backup export failed")
+                notify("Backup export failed")
             }
         }
     }
@@ -145,6 +153,7 @@ fun SettingsScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = WizHabitTheme.colors.background,
+        snackbarHost = { WizHabitSnackbarHost(hostState = localSnackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Settings") },
@@ -402,7 +411,7 @@ fun SettingsScreen(
                             runCatching {
                                 backupManager.restoreFromEnvelope(envelope)
                             }.onSuccess {
-                                onShowMessage("Backup restored successfully")
+                                notify("Backup restored successfully")
                             }.onFailure {
                                 restoreError = "Restore failed. Your existing data was preserved."
                             }

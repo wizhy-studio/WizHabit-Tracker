@@ -371,7 +371,12 @@ class HabitRepository(
         reminderController.cancel(reminderId)
     }
 
-    suspend fun toggleBinaryCompletion(habitId: String, date: LocalDate, today: LocalDate = LocalDate.now()) {
+    suspend fun toggleBinaryCompletion(
+        habitId: String,
+        date: LocalDate,
+        today: LocalDate = LocalDate.now(),
+        dailyGoalType: DailyGoalType = DailyGoalType.AT_LEAST_ONE,
+    ) {
         if (date.isAfter(today)) return
         database.withTransaction {
             val habit = habitDao.getHabitById(habitId) ?: return@withTransaction
@@ -409,11 +414,17 @@ class HabitRepository(
             } else {
                 xpDao.deleteByReferenceKey(refKey)
             }
-            syncGamificationForDate(date, today)
+            syncGamificationForDate(date, today, dailyGoalType)
         }
     }
 
-    suspend fun addMeasurableProgress(habitId: String, date: LocalDate, delta: Double, today: LocalDate = LocalDate.now()) {
+    suspend fun addMeasurableProgress(
+        habitId: String,
+        date: LocalDate,
+        delta: Double,
+        today: LocalDate = LocalDate.now(),
+        dailyGoalType: DailyGoalType = DailyGoalType.AT_LEAST_ONE,
+    ) {
         if (delta <= 0.0 || date.isAfter(today)) return
         database.withTransaction {
             val habit = habitDao.getHabitById(habitId) ?: return@withTransaction
@@ -466,11 +477,16 @@ class HabitRepository(
                     ),
                 )
             }
-            syncGamificationForDate(date, today)
+            syncGamificationForDate(date, today, dailyGoalType)
         }
     }
 
-    suspend fun undoLastProgressEntry(habitId: String, date: LocalDate, today: LocalDate = LocalDate.now()) {
+    suspend fun undoLastProgressEntry(
+        habitId: String,
+        date: LocalDate,
+        today: LocalDate = LocalDate.now(),
+        dailyGoalType: DailyGoalType = DailyGoalType.AT_LEAST_ONE,
+    ) {
         if (date.isAfter(today)) return
         database.withTransaction {
             val habit = habitDao.getHabitById(habitId) ?: return@withTransaction
@@ -494,7 +510,7 @@ class HabitRepository(
             if (!stillCompleted) {
                 xpDao.deleteByReferenceKey(xpReferenceKey(habitId, dateStr))
             }
-            syncGamificationForDate(date, today)
+            syncGamificationForDate(date, today, dailyGoalType)
         }
     }
 
@@ -564,6 +580,7 @@ class HabitRepository(
         yearMonth: YearMonth,
         selectedDate: LocalDate,
         today: LocalDate,
+        firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     ): Flow<CalendarScreenData> {
         val yearStart = LocalDate.of(yearMonth.year, 1, 1)
         val yearEnd = LocalDate.of(yearMonth.year, 12, 31)
@@ -600,6 +617,7 @@ class HabitRepository(
                 habits = habits,
                 schedulesByHabitId = schedulesByHabitId,
                 logsByDate = logsByDate,
+                firstDayOfWeek = firstDayOfWeek,
             )
 
             val completedCountByDate = rangeLogs
@@ -654,6 +672,7 @@ class HabitRepository(
     fun observeStatsDashboard(
         today: LocalDate,
         dailyGoalType: DailyGoalType = DailyGoalType.AT_LEAST_ONE,
+        firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     ): Flow<StatsDashboardData> {
         return combine(
             habitDao.observeAllHabits(),
@@ -689,6 +708,7 @@ class HabitRepository(
                 totalXp = totalXp,
                 goalType = dailyGoalType,
                 shieldProtectedDates = protectedDates,
+                firstDayOfWeek = firstDayOfWeek,
             )
         }
     }

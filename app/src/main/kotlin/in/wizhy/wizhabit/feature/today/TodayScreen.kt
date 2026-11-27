@@ -52,6 +52,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.wizhy.wizhabit.core.designsystem.components.BentoCard
@@ -77,6 +79,7 @@ import java.time.format.DateTimeFormatter
 fun TodayScreen(
     state: TodayDashboardState,
     archivedHabits: List<Habit>,
+    hapticFeedbackEnabled: Boolean = true,
     onToggleBinary: (String) -> Unit,
     onAddMeasurableIncrement: (String, Double) -> Unit,
     onUndoMeasurableEntry: (String) -> Unit,
@@ -99,6 +102,12 @@ fun TodayScreen(
     }
     var reorderMode by rememberSaveable { mutableStateOf(false) }
     var showArchivedSheet by rememberSaveable { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val triggerHaptic = {
+        if (hapticFeedbackEnabled) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -320,8 +329,14 @@ fun TodayScreen(
                         reorderMode = reorderMode,
                         canMoveUp = index > 0,
                         canMoveDown = index < state.dueHabits.lastIndex,
-                        onToggleBinary = { onToggleBinary(item.habit.id) },
-                        onAddIncrement = { onAddMeasurableIncrement(item.habit.id, item.habit.incrementValue) },
+                        onToggleBinary = {
+                            triggerHaptic()
+                            onToggleBinary(item.habit.id)
+                        },
+                        onAddIncrement = {
+                            triggerHaptic()
+                            onAddMeasurableIncrement(item.habit.id, item.habit.incrementValue)
+                        },
                         onUndoLast = { onUndoMeasurableEntry(item.habit.id) },
                         onMoveUp = { onMoveHabit(item.habit.id, true) },
                         onMoveDown = { onMoveHabit(item.habit.id, false) },

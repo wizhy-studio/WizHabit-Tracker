@@ -38,6 +38,7 @@ import `in`.wizhy.wizhabit.feature.statistics.StatsScreen
 import `in`.wizhy.wizhabit.feature.statistics.StatsViewModel
 import `in`.wizhy.wizhabit.feature.today.TodayScreen
 import `in`.wizhy.wizhabit.feature.today.TodayViewModel
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -52,17 +53,20 @@ fun WizHabitAppShell(
     onConsumeDeepLink: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val prefsFlow = remember(preferencesRepository) {
+        preferencesRepository?.preferencesFlow ?: flowOf(preferences)
+    }
     val todayViewModel: TodayViewModel = viewModel(
-        factory = TodayViewModel.Factory(repository),
+        factory = TodayViewModel.Factory(repository, prefsFlow),
     )
     val calendarViewModel: CalendarViewModel = viewModel(
-        factory = CalendarViewModel.Factory(repository),
+        factory = CalendarViewModel.Factory(repository, prefsFlow),
     )
     val statsViewModel: StatsViewModel = viewModel(
-        factory = StatsViewModel.Factory(repository),
+        factory = StatsViewModel.Factory(repository, prefsFlow),
     )
     val profileViewModel: ProfileViewModel = viewModel(
-        factory = ProfileViewModel.Factory(repository),
+        factory = ProfileViewModel.Factory(repository, prefsFlow),
     )
     val dashboardState by todayViewModel.dashboardState.collectAsStateWithLifecycle()
     val calendarState by calendarViewModel.uiState.collectAsStateWithLifecycle()
@@ -122,6 +126,9 @@ fun WizHabitAppShell(
 
             HabitDetailScreen(
                 detail = detail,
+                use24HourFormat = preferences.use24HourFormat,
+                defaultReminderHour = preferences.defaultReminderHour,
+                defaultReminderMinute = preferences.defaultReminderMinute,
                 onBack = { selectedHabitId = null },
                 onEdit = {
                     editingHabit = detail?.habit
@@ -222,6 +229,7 @@ fun WizHabitAppShell(
                         TopLevelDestination.TODAY -> TodayScreen(
                             state = dashboardState,
                             archivedHabits = archivedHabits,
+                            hapticFeedbackEnabled = preferences.hapticFeedbackEnabled,
                             onToggleBinary = todayViewModel::toggleBinary,
                             onAddMeasurableIncrement = todayViewModel::addMeasurableIncrement,
                             onUndoMeasurableEntry = todayViewModel::undoLastMeasurableEntry,
@@ -239,6 +247,7 @@ fun WizHabitAppShell(
                         )
                         TopLevelDestination.CALENDAR -> CalendarScreen(
                             state = calendarState,
+                            firstDayOfWeek = preferences.resolvedFirstDayOfWeek(),
                             onPreviousMonth = calendarViewModel::previousMonth,
                             onNextMonth = calendarViewModel::nextMonth,
                             onJumpToToday = calendarViewModel::jumpToToday,

@@ -8,6 +8,7 @@ import `in`.wizhy.wizhabit.domain.calculation.ScheduleEvaluator
 import `in`.wizhy.wizhabit.domain.model.HabitReminder
 import `in`.wizhy.wizhabit.domain.model.HabitSchedule
 import `in`.wizhy.wizhabit.domain.model.ScheduleType
+import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 
 class ReminderWorker(
@@ -18,6 +19,8 @@ class ReminderWorker(
     override suspend fun doWork(): Result {
         val reminderId = inputData.getString(KEY_REMINDER_ID) ?: return Result.success()
         val app = applicationContext as? WizHabitApplication ?: return Result.success()
+        val prefs = app.container.preferencesRepository.preferencesFlow.first()
+        if (!prefs.remindersEnabled) return Result.success()
         val db = app.container.database
 
         val reminderEntity = db.reminderDao().getById(reminderId) ?: return Result.success()

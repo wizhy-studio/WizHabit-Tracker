@@ -81,6 +81,9 @@ import java.util.Locale
 @Composable
 fun HabitDetailScreen(
     detail: HabitDetailData?,
+    use24HourFormat: Boolean = false,
+    defaultReminderHour: Int = 8,
+    defaultReminderMinute: Int = 0,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onToggleBinary: () -> Unit,
@@ -320,7 +323,7 @@ fun HabitDetailScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(WizHabitSpacing.xs)) {
                             detail.reminders.forEach { reminder ->
                                 val timeText = LocalTime.of(reminder.hour, reminder.minute)
-                                    .format(DateTimeFormatter.ofPattern("h:mm a"))
+                                    .format(DateTimeFormatter.ofPattern(if (use24HourFormat) "HH:mm" else "h:mm a"))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -466,7 +469,11 @@ fun HabitDetailScreen(
     }
 
     if (showAddReminderDialog) {
-        val timePickerState = rememberTimePickerState(initialHour = 8, initialMinute = 0, is24Hour = false)
+        val timePickerState = rememberTimePickerState(
+            initialHour = defaultReminderHour.coerceIn(0, 23),
+            initialMinute = defaultReminderMinute.coerceIn(0, 59),
+            is24Hour = use24HourFormat,
+        )
         var selectedMask by remember { mutableStateOf(HabitSchedule.ALL_DAYS_MASK) }
         var messageText by remember { mutableStateOf("") }
 

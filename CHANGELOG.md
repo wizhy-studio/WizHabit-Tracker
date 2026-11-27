@@ -4,6 +4,13 @@ All notable changes to **WizHabit** (`in.wizhy.wizhabit`) are documented in this
 
 ## [Unreleased]
 
+### Phase 8 — Integration and UI/UX Polish (2026-11-28)
+- Wired live `UserPreferences` (`dailyGoalType`, `firstDayOfWeek`, `use24HourFormat`, `hapticFeedbackEnabled`, `remindersEnabled`, `defaultReminderHour`/`Minute`) end-to-end across `TodayViewModel`, `CalendarViewModel`, `StatsViewModel`, `ProfileViewModel`, `HabitRepository`, and `ReminderWorker`.
+- Updated `CalendarScreen` weekday headers to dynamically reflect Monday vs Sunday first day of week.
+- Added haptic feedback on binary/measurable completions in `TodayScreen` gated by `hapticFeedbackEnabled`.
+- Updated `HabitDetailScreen` to respect `use24HourFormat` and default reminder time preferences.
+- Added `WizHabitSnackbarHost` directly to `SettingsScreen`'s `Scaffold` for immediate export/restore feedback.
+
 ### Phase 7 — Settings, Themes and Data Backup (2026-11-28)
 - Added Jetpack DataStore `1.3.0` (`UserPreferencesRepository`) persisting theme mode (`System`/`Light`/`Dark`), 12h/24h time format, first day of week (`Monday`/`Sunday`), daily goal type, reminder toggle & default time, haptic feedback, and sound preferences.
 - Added `kotlinx-serialization-json` `1.11.0` and `BackupManager` / `BackupDao` implementing Storage Access Framework (SAF) local JSON export and restore with SHA-256 checksum validation, version checks, restore preview summary, explicit destructive confirmation, and `database.withTransaction` rollback safety.

@@ -1,5 +1,13 @@
 # WizHabit — QA Report
 
+## Phase 8 — Integration and UI/UX Polish (2026-11-28)
+| Check | Status | Notes |
+|---|---|---|
+| Debug APK Build (`.\gradlew.bat assembleDebug`) | PASS | Full `UserPreferences` integration across ViewModels, screens, and `ReminderWorker` |
+| JVM Unit Tests (`.\gradlew.bat testDebugUnitTest`) | PASS | All JVM unit test suites passed |
+| Instrumented Test Compilation (`compileDebugAndroidTestKotlin`) | PASS | All instrumented tests compiled cleanly |
+| Instrumented Device Execution (`connectedDebugAndroidTest`) | NOT TESTED | No emulator/device attached in Phase 8 |
+
 ## Phase 7 — Settings, Themes and Data Backup (2026-11-28)
 | Check | Status | Notes |
 |---|---|---|

@@ -48,6 +48,7 @@ import `in`.wizhy.wizhabit.data.repository.CalendarScreenData
 import `in`.wizhy.wizhabit.domain.model.DayStatus
 import `in`.wizhy.wizhabit.domain.model.HabitCatalog
 import `in`.wizhy.wizhabit.domain.model.TrackingType
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -55,6 +56,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun CalendarScreen(
     state: CalendarScreenData,
+    firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onJumpToToday: () -> Unit,
@@ -129,7 +131,12 @@ fun CalendarScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach { day ->
+                    val headers = if (firstDayOfWeek == DayOfWeek.SUNDAY) {
+                        listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+                    } else {
+                        listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                    }
+                    headers.forEach { day ->
                         Text(
                             text = day,
                             style = MaterialTheme.typography.labelSmall,
