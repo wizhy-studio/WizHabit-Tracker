@@ -4,6 +4,11 @@ All notable changes to **WizHabit** (`in.wizhy.wizhabit`) are documented in this
 
 ## [Unreleased]
 
+### Phase 10 — Data Integrity, Security and Edge-Case QA (2026-11-28)
+- Hardened `AndroidManifest.xml` by setting `android:allowBackup="false"` so personal habit data is never auto-backed up to cloud (offline-first V1).
+- Added Room `MigrationTestHelper` (`WizHabitMigrationTest`) verifying `1 -> 3` upgrades preserve existing data, and configured `androidTest` schema assets in `app/build.gradle.kts`.
+- Added `Phase10EdgeCaseTest` covering empty datasets, leap-year/year-boundary streaks (`2024-02-28..2024-03-01`), `DailyGoalType` thresholds, and DST spring-forward reminder scheduling.
+
 ### Phase 9 — Accessibility, Performance and Device QA (2026-11-28)
 - Executed `.\gradlew.bat lintDebug` (0 errors; reviewed warnings & hints).
 - Increased touch targets to 48dp minimum on `CalendarDayCell` (`42dp x 48dp`) and undo `IconButton`s in `TodayScreen` and `CalendarScreen`.

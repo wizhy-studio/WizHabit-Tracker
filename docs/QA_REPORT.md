@@ -1,5 +1,13 @@
 # WizHabit — QA Report
 
+## Phase 10 — Data Integrity, Security and Edge-Case QA (2026-11-28)
+| Check | Status | Notes |
+|---|---|---|
+| Security & Manifest Audit | PASS | `android:allowBackup="false"`, no `INTERNET`, no debug logging, no hardcoded secrets |
+| Edge-Case JVM Unit Tests (`Phase10EdgeCaseTest`) | PASS | Empty datasets, leap year/year boundary, `DailyGoalType` thresholds, DST spring-forward passed |
+| Room `1 -> 3` Migration Test Compilation (`WizHabitMigrationTest`) | PASS | Compiled with `room-testing` & `app/schemas` asset sourceSet |
+| Instrumented Migration Execution (`connectedDebugAndroidTest`) | NOT TESTED | No emulator/device attached in Phase 10 |
+
 ## Phase 9 — Accessibility, Performance and Device QA (2026-11-28)
 | Check | Status | Notes |
 |---|---|---|
