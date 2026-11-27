@@ -1,0 +1,9 @@
+# WizHabit — QA Report
+
+## Phase 0 — Project Audit and Setup (2026-11-27)
+| Check | Status | Notes |
+|---|---|---|
+| Environment Audit (JDK 17, adb, gh CLI) | PASS | JDK 17.0.20.1, gh CLI authenticated as `wizhy-studio` |
+| Android CLI & SDK 36 Installation | PASS | `android` CLI `1.1.16919734`, `platforms/android-36`, `build-tools/36.0.0`, `platform-tools` |
+| Initial Gradle Build (`.\gradlew.bat assembleDebug`) | PASS | Built `app-debug.apk` cleanly on AGP 9.0.1 / Kotlin 2.3.20 / API 36 |
+| Initial Unit Tests (`.\gradlew.bat testDebugUnitTest`) | PASS | Executed and passed (`BUILD SUCCESSFUL in 46s`) |
