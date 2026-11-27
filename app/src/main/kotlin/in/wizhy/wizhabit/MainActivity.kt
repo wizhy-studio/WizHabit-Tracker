@@ -16,10 +16,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val repository = (application as WizHabitApplication).container.habitRepository
         setContent {
             var themeMode by rememberSaveable { mutableStateOf(WizHabitThemeMode.SYSTEM) }
             WizHabitTheme(themeMode = themeMode) {
                 WizHabitAppShell(
+                    repository = repository,
                     themeMode = themeMode,
                     onThemeModeChange = { themeMode = it },
                 )

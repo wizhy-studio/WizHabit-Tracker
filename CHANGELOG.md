@@ -4,6 +4,15 @@ All notable changes to **WizHabit** (`in.wizhy.wizhabit`) are documented in this
 
 ## [Unreleased]
 
+### Phase 2 — Today Dashboard and Habit Management (2026-11-27)
+- Added KSP (`2.3.14`) and Room (`2.8.5`) with schema export enabled (`app/schemas/`).
+- Implemented `WizHabitDatabase` v1 with `CategoryEntity`, `HabitEntity`, `HabitLogEntity` (unique `(habitId, date)` index, preserved on habit deletion unless explicitly purged), `HabitProgressEntryEntity`, and `XPTransactionEntity` (unique `referenceKey` index preventing duplicate XP).
+- Implemented `HabitRepository` with transactional binary completion, incremental measurable progress + undo, duplicate XP prevention, default category seeding (8 categories + custom category creation), habit CRUD, pause/resume, archive/restore, and reordering.
+- Built `TodayViewModel` and live `TodayScreen` (greeting, momentum hero card, progress ring, binary & measurable habit cards, reorder mode, archived habits sheet, empty states for 0 habits and rest days).
+- Built `HabitEditorSheet` (create/edit binary & measurable habits, custom categories, icon & color pickers, active date window) and `HabitDetailScreen` (stats, today's progress controls, recent logs, pause/archive/delete with history preservation option).
+- Added JVM unit tests (`Phase2HabitModelTest`) and Room-backed instrumented tests (`HabitRepositoryTest`, updated `WizHabitShellTest`).
+- Added `.kotlin/` to `.gitignore` and removed tracked `.kotlin/` logs from git index.
+
 ### Phase 1 — Visual Foundation and Application Shell (2026-11-27)
 - Bundled offline variable fonts (`outfit_variable.ttf`, `plus_jakarta_sans_variable.ttf`) in `app/src/main/res/font/`.
 - Implemented Bento Momentum semantic design system in `core/designsystem/theme/` (`Color.kt`, `Type.kt`, `Spacing.kt`, `Theme.kt`) with Light, Dark, and System theme modes.
