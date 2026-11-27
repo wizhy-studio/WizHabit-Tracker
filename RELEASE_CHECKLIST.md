@@ -6,7 +6,7 @@
 - [x] **Phase 2:** Today Dashboard and Habit Management
 - [x] **Phase 3:** Flexible Scheduling and Notifications
 - [x] **Phase 4:** Calendar and Habit History
-- [ ] **Phase 5:** Streak Engine, Points and Analytics
+- [x] **Phase 5:** Streak Engine, Points and Analytics
 - [ ] **Phase 6:** Profile, Achievements and Rewards
 - [ ] **Phase 7:** Settings, Themes and Data Backup
 - [ ] **Phase 8:** Integration and UI/UX Polish

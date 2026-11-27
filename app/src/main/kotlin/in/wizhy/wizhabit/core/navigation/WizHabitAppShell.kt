@@ -29,7 +29,8 @@ import `in`.wizhy.wizhabit.feature.calendar.CalendarViewModel
 import `in`.wizhy.wizhabit.feature.habits.HabitDetailScreen
 import `in`.wizhy.wizhabit.feature.habits.HabitEditorSheet
 import `in`.wizhy.wizhabit.feature.profile.ProfilePlaceholderScreen
-import `in`.wizhy.wizhabit.feature.statistics.StatsPlaceholderScreen
+import `in`.wizhy.wizhabit.feature.statistics.StatsScreen
+import `in`.wizhy.wizhabit.feature.statistics.StatsViewModel
 import `in`.wizhy.wizhabit.feature.today.TodayScreen
 import `in`.wizhy.wizhabit.feature.today.TodayViewModel
 import kotlinx.coroutines.launch
@@ -50,8 +51,12 @@ fun WizHabitAppShell(
     val calendarViewModel: CalendarViewModel = viewModel(
         factory = CalendarViewModel.Factory(repository),
     )
+    val statsViewModel: StatsViewModel = viewModel(
+        factory = StatsViewModel.Factory(repository),
+    )
     val dashboardState by todayViewModel.dashboardState.collectAsStateWithLifecycle()
     val calendarState by calendarViewModel.uiState.collectAsStateWithLifecycle()
+    val statsState by statsViewModel.uiState.collectAsStateWithLifecycle()
     val categories by todayViewModel.categories.collectAsStateWithLifecycle()
     val archivedHabits by todayViewModel.archivedHabits.collectAsStateWithLifecycle()
 
@@ -213,7 +218,10 @@ fun WizHabitAppShell(
                         onUndoMeasurableEntry = calendarViewModel::undoMeasurableOnSelectedDate,
                         onHabitClick = { id -> selectedHabitId = id },
                     )
-                    TopLevelDestination.STATS -> StatsPlaceholderScreen()
+                    TopLevelDestination.STATS -> StatsScreen(
+                        state = statsState,
+                        onHabitClick = { id -> selectedHabitId = id },
+                    )
                     TopLevelDestination.PROFILE -> ProfilePlaceholderScreen(
                         currentThemeMode = themeMode,
                         onThemeModeChange = onThemeModeChange,

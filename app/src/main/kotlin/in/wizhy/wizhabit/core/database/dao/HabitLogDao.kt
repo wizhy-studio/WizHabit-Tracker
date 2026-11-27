@@ -10,6 +10,12 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface HabitLogDao {
+    @Query("SELECT * FROM habit_logs")
+    fun observeAllLogs(): Flow<List<HabitLogEntity>>
+
+    @Query("SELECT * FROM habit_logs")
+    suspend fun getAllLogsOnce(): List<HabitLogEntity>
+
     @Query("SELECT * FROM habit_logs WHERE date = :date")
     fun observeLogsForDate(date: String): Flow<List<HabitLogEntity>>
 

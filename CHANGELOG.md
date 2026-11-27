@@ -4,6 +4,14 @@ All notable changes to **WizHabit** (`in.wizhy.wizhabit`) are documented in this
 
 ## [Unreleased]
 
+### Phase 5 — Streak Engine, Points and Analytics (2026-11-28)
+- Implemented centralized `GamificationConfig`, `LevelProgress`, and pure-Kotlin `StreakEngine` (configurable `DailyGoalType`, neutral rest days, individual habit streaks including weekly/monthly period streaks, and earnable Streak Shield logic).
+- Upgraded `WizHabitDatabase` to v3 with `MIGRATION_2_3` (`user_achievements`, `streak_shields`, `weekly_rewards` + unique indexes to prevent duplicate awards; schema `3.json` exported).
+- Wired transactional gamification sync into `HabitRepository` (daily goal bonus +20 XP, all habits bonus +10 XP, milestone achievements, weekly consistency rewards, and Streak Shield earning/consumption).
+- Implemented `AnalyticsCalculator`, `StatsViewModel`, and live `StatsScreen` (Weekly/Monthly/Yearly consistency charts, overall completion rate, daily streak, total XP/level, most/least consistent habits, category breakdown, and per-habit analytics).
+- Wired live daily streaks into `TodayScreen` hero card and per-habit streaks/completion rates into `HabitDetailScreen`.
+- Added `StreakEngineTest` JVM unit tests and updated `HabitRepositoryTest` & `WizHabitShellTest`.
+
 ### Phase 4 — Calendar and Habit History (2026-11-28)
 - Implemented `CalendarHistoryCalculator` for month grids (including leap-year Feb 29 and year boundaries), yearly 52/53-week activity heatmap intensity levels, and future-date editability checks.
 - Added `observeAllHabits` in `HabitDao` and `observeCalendarScreenState` in `HabitRepository`, plus repository-level guards blocking completion edits on future dates.

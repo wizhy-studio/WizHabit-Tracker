@@ -59,7 +59,7 @@ class WizHabitShellTest {
         composeRule.onNodeWithText("Calendar & History").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription("Stats").performClick()
-        composeRule.onNodeWithText("Your Progress").assertIsDisplayed()
+        composeRule.onNodeWithText("No Analytics Yet").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription("Profile").performClick()
         composeRule.onNodeWithText("WizHabit Profile").assertIsDisplayed()

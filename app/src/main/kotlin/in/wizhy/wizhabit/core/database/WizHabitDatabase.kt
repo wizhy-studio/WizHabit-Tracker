@@ -7,6 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import `in`.wizhy.wizhabit.core.database.dao.CategoryDao
+import `in`.wizhy.wizhabit.core.database.dao.GamificationDao
 import `in`.wizhy.wizhabit.core.database.dao.HabitDao
 import `in`.wizhy.wizhabit.core.database.dao.HabitLogDao
 import `in`.wizhy.wizhabit.core.database.dao.ReminderDao
@@ -18,6 +19,9 @@ import `in`.wizhy.wizhabit.core.database.entity.HabitLogEntity
 import `in`.wizhy.wizhabit.core.database.entity.HabitProgressEntryEntity
 import `in`.wizhy.wizhabit.core.database.entity.HabitScheduleEntity
 import `in`.wizhy.wizhabit.core.database.entity.ReminderEntity
+import `in`.wizhy.wizhabit.core.database.entity.StreakShieldEntity
+import `in`.wizhy.wizhabit.core.database.entity.UserAchievementEntity
+import `in`.wizhy.wizhabit.core.database.entity.WeeklyRewardEntity
 import `in`.wizhy.wizhabit.core.database.entity.XPTransactionEntity
 
 @Database(
@@ -29,8 +33,11 @@ import `in`.wizhy.wizhabit.core.database.entity.XPTransactionEntity
         XPTransactionEntity::class,
         HabitScheduleEntity::class,
         ReminderEntity::class,
+        UserAchievementEntity::class,
+        StreakShieldEntity::class,
+        WeeklyRewardEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class WizHabitDatabase : RoomDatabase() {
@@ -40,6 +47,7 @@ abstract class WizHabitDatabase : RoomDatabase() {
     abstract fun xpTransactionDao(): XpTransactionDao
     abstract fun scheduleDao(): ScheduleDao
     abstract fun reminderDao(): ReminderDao
+    abstract fun gamificationDao(): GamificationDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -84,13 +92,65 @@ abstract class WizHabitDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `user_achievements` (
+                        `id` TEXT NOT NULL,
+                        `achievementCode` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `xpReward` INTEGER NOT NULL,
+                        `unlockedAtEpochMs` INTEGER NOT NULL,
+                        `contextDate` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_user_achievements_achievementCode` ON `user_achievements` (`achievementCode`)",
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `streak_shields` (
+                        `id` TEXT NOT NULL,
+                        `eventType` TEXT NOT NULL,
+                        `date` TEXT NOT NULL,
+                        `source` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_streak_shields_eventType_date_source` ON `streak_shields` (`eventType`, `date`, `source`)",
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `weekly_rewards` (
+                        `id` TEXT NOT NULL,
+                        `weekStartDate` TEXT NOT NULL,
+                        `tier` INTEGER NOT NULL,
+                        `xpAwarded` INTEGER NOT NULL,
+                        `awardedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_weekly_rewards_weekStartDate_tier` ON `weekly_rewards` (`weekStartDate`, `tier`)",
+                )
+            }
+        }
+
         fun build(context: Context): WizHabitDatabase {
             return Room.databaseBuilder(
                 context.applicationContext,
                 WizHabitDatabase::class.java,
                 "wizhabit.db",
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
         }
     }

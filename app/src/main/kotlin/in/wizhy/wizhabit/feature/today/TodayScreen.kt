@@ -159,26 +159,26 @@ fun TodayScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Today's Momentum",
+                                text = "Daily Momentum Streak",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = WizHabitTheme.colors.onPrimaryContainer,
                             )
                             Row(verticalAlignment = Alignment.Bottom) {
                                 Text(
-                                    text = "${state.completedCount}/${state.scheduledCount}",
+                                    text = state.currentDailyStreak.toString(),
                                     style = WizHabitNumericDisplayStyle,
                                     color = WizHabitTheme.colors.onPrimaryContainer,
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "done",
+                                    text = "days",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = WizHabitTheme.colors.onPrimaryContainer,
                                     modifier = Modifier.padding(bottom = 6.dp),
                                 )
                             }
                             Text(
-                                text = "+${state.todayXp} XP today • ${state.totalXp} Total XP",
+                                text = "Best: ${state.bestDailyStreak}d • +${state.todayXp} XP today",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = WizHabitTheme.colors.onPrimaryContainer.copy(alpha = 0.85f),
                             )

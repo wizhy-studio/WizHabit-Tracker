@@ -8,15 +8,20 @@ import `in`.wizhy.wizhabit.core.database.entity.HabitLogEntity
 import `in`.wizhy.wizhabit.core.database.entity.HabitProgressEntryEntity
 import `in`.wizhy.wizhabit.core.database.entity.HabitScheduleEntity
 import `in`.wizhy.wizhabit.core.database.entity.ReminderEntity
+import `in`.wizhy.wizhabit.core.database.entity.StreakShieldEntity
+import `in`.wizhy.wizhabit.core.database.entity.UserAchievementEntity
+import `in`.wizhy.wizhabit.core.database.entity.WeeklyRewardEntity
 import `in`.wizhy.wizhabit.core.database.entity.XPTransactionEntity
 import `in`.wizhy.wizhabit.core.notifications.NoOpReminderController
 import `in`.wizhy.wizhabit.core.notifications.ReminderController
+import `in`.wizhy.wizhabit.domain.calculation.AnalyticsCalculator
 import `in`.wizhy.wizhabit.domain.calculation.CalendarHistoryCalculator
-import `in`.wizhy.wizhabit.domain.calculation.CalendarMonthCell
-import `in`.wizhy.wizhabit.domain.calculation.HeatmapDayCell
 import `in`.wizhy.wizhabit.domain.calculation.ScheduleEvaluator
+import `in`.wizhy.wizhabit.domain.calculation.StatsDashboardData
+import `in`.wizhy.wizhabit.domain.calculation.StreakEngine
 import `in`.wizhy.wizhabit.domain.model.Category
-import `in`.wizhy.wizhabit.domain.model.DayStatus
+import `in`.wizhy.wizhabit.domain.model.DailyGoalType
+import `in`.wizhy.wizhabit.domain.model.GamificationConfig
 import `in`.wizhy.wizhabit.domain.model.Habit
 import `in`.wizhy.wizhabit.domain.model.HabitDetailData
 import `in`.wizhy.wizhabit.domain.model.HabitLog
@@ -30,12 +35,14 @@ import `in`.wizhy.wizhabit.domain.model.TrackingType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.TemporalAdjusters
 import java.util.UUID
 
 object XpConfig {
-    const val HABIT_COMPLETION_XP = 10
+    const val HABIT_COMPLETION_XP = GamificationConfig.HABIT_COMPLETION_XP
 }
 
 class HabitRepository(
@@ -48,6 +55,7 @@ class HabitRepository(
     private val xpDao = database.xpTransactionDao()
     private val scheduleDao = database.scheduleDao()
     private val reminderDao = database.reminderDao()
+    private val gamificationDao = database.gamificationDao()
 
     suspend fun ensureDefaultCategoriesSeeded() {
         if (categoryDao.count() > 0) return
@@ -70,16 +78,19 @@ class HabitRepository(
     fun observeArchivedHabits(): Flow<List<Habit>> =
         habitDao.observeArchivedHabits().map { list -> list.map { it.toDomain() } }
 
-    fun observeTodayDashboard(date: LocalDate): Flow<TodayDashboardState> {
-        val monthStart = YearMonth.from(date).atDay(1).minusDays(7)
+    fun observeTodayDashboard(
+        date: LocalDate,
+        dailyGoalType: DailyGoalType = DailyGoalType.AT_LEAST_ONE,
+    ): Flow<TodayDashboardState> {
         return combine(
             habitDao.observeActiveHabits(),
             habitDao.observeArchivedHabits(),
             categoryDao.observeAll(),
             scheduleDao.observeAll(),
-            logDao.observeLogsInRange(monthStart.toString(), date.toString()),
+            logDao.observeAllLogs(),
             xpDao.observeXpForDate(date.toString()),
             xpDao.observeTotalXp(),
+            gamificationDao.observeShieldEvents(),
         ) { values ->
             @Suppress("UNCHECKED_CAST")
             val activeEntities = values[0] as List<HabitEntity>
@@ -90,20 +101,36 @@ class HabitRepository(
             @Suppress("UNCHECKED_CAST")
             val scheduleEntities = values[3] as List<HabitScheduleEntity>
             @Suppress("UNCHECKED_CAST")
-            val rangeLogEntities = values[4] as List<HabitLogEntity>
+            val allLogEntities = values[4] as List<HabitLogEntity>
             val todayXp = values[5] as Int
             val totalXp = values[6] as Int
+            @Suppress("UNCHECKED_CAST")
+            val shieldEvents = values[7] as List<StreakShieldEntity>
 
             val categoriesById = categoryEntities.associate { it.id to it.toDomain() }
             val schedulesByHabitId = scheduleEntities.associate { it.habitId to it.toDomain() }
-            val rangeLogs = rangeLogEntities.map { it.toDomain() }
-            val todayLogsByHabitId = rangeLogs.filter { it.date == date }.associateBy { it.habitId }
-            val completedDatesByHabit = rangeLogs
+            val allLogs = allLogEntities.map { it.toDomain() }
+            val todayLogsByHabitId = allLogs.filter { it.date == date }.associateBy { it.habitId }
+            val completedDatesByHabit = allLogs
                 .filter { it.isCompleted }
                 .groupBy { it.habitId }
                 .mapValues { (_, logs) -> logs.map { it.date }.toSet() }
 
             val activeHabits = activeEntities.map { it.toDomain() }
+            val allHabitsForStreak = activeHabits + archivedEntities.map { it.toDomain() }
+            val protectedDates = shieldEvents
+                .filter { it.eventType == "CONSUMED" }
+                .map { LocalDate.parse(it.date) }
+                .toSet()
+
+            val dailyStreak = StreakEngine.calculateDailyStreak(
+                today = date,
+                habits = allHabitsForStreak,
+                schedulesByHabitId = schedulesByHabitId,
+                logs = allLogs,
+                goalType = dailyGoalType,
+                shieldProtectedDates = protectedDates,
+            )
 
             val dueHabits = activeHabits
                 .mapNotNull { habit ->
@@ -132,6 +159,9 @@ class HabitRepository(
                 archivedCount = archivedEntities.size,
                 todayXp = todayXp,
                 totalXp = totalXp,
+                currentDailyStreak = dailyStreak.currentStreak,
+                bestDailyStreak = dailyStreak.bestStreak,
+                isDailyGoalMet = dailyStreak.isTodayQualified,
             )
         }
     }
@@ -159,17 +189,25 @@ class HabitRepository(
 
             val habit = habitEntity.toDomain()
             val category = categories.firstOrNull { it.id == habit.categoryId }?.toDomain()
+            val schedule = scheduleEntity?.toDomain() ?: defaultScheduleFor(habit)
             val domainLogs = logs.map { it.toDomain() }
             val todayLog = domainLogs.firstOrNull { it.date == date }
+            val streakResult = StreakEngine.calculateHabitStreak(
+                habit = habit,
+                schedule = schedule,
+                logs = domainLogs,
+                today = date,
+            )
             HabitDetailData(
                 habit = habit,
                 category = category,
-                schedule = scheduleEntity?.toDomain() ?: defaultScheduleFor(habit),
+                schedule = schedule,
                 reminders = reminderEntities.map { it.toDomain() },
                 todayLog = todayLog,
                 todayEntries = entries.map { it.toDomain() },
                 recentLogs = domainLogs.take(14),
                 totalCompletions = domainLogs.count { it.isCompleted },
+                streakResult = streakResult,
             )
         }
     }
@@ -371,6 +409,7 @@ class HabitRepository(
             } else {
                 xpDao.deleteByReferenceKey(refKey)
             }
+            syncGamificationForDate(date, today)
         }
     }
 
@@ -427,6 +466,7 @@ class HabitRepository(
                     ),
                 )
             }
+            syncGamificationForDate(date, today)
         }
     }
 
@@ -454,6 +494,7 @@ class HabitRepository(
             if (!stillCompleted) {
                 xpDao.deleteByReferenceKey(xpReferenceKey(habitId, dateStr))
             }
+            syncGamificationForDate(date, today)
         }
     }
 
@@ -607,6 +648,226 @@ class HabitRepository(
                 yearTotalCompletions = completedCountByDate.filterKeys { it.year == yearMonth.year }.values.sum(),
                 selectedDayHabits = selectedDayItems,
             )
+        }
+    }
+
+    fun observeStatsDashboard(
+        today: LocalDate,
+        dailyGoalType: DailyGoalType = DailyGoalType.AT_LEAST_ONE,
+    ): Flow<StatsDashboardData> {
+        return combine(
+            habitDao.observeAllHabits(),
+            categoryDao.observeAll(),
+            scheduleDao.observeAll(),
+            logDao.observeAllLogs(),
+            xpDao.observeTotalXp(),
+            gamificationDao.observeShieldEvents(),
+        ) { values ->
+            @Suppress("UNCHECKED_CAST")
+            val allHabits = (values[0] as List<HabitEntity>).map { it.toDomain() }
+            @Suppress("UNCHECKED_CAST")
+            val categories = (values[1] as List<CategoryEntity>).map { it.toDomain() }
+            @Suppress("UNCHECKED_CAST")
+            val schedulesByHabitId = (values[2] as List<HabitScheduleEntity>).associate { it.habitId to it.toDomain() }
+            @Suppress("UNCHECKED_CAST")
+            val logs = (values[3] as List<HabitLogEntity>).map { it.toDomain() }
+            val totalXp = values[4] as Int
+            @Suppress("UNCHECKED_CAST")
+            val shieldEvents = values[5] as List<StreakShieldEntity>
+
+            val protectedDates = shieldEvents
+                .filter { it.eventType == "CONSUMED" }
+                .map { LocalDate.parse(it.date) }
+                .toSet()
+
+            AnalyticsCalculator.computeStats(
+                today = today,
+                habits = allHabits,
+                categories = categories,
+                schedulesByHabitId = schedulesByHabitId,
+                logs = logs,
+                totalXp = totalXp,
+                goalType = dailyGoalType,
+                shieldProtectedDates = protectedDates,
+            )
+        }
+    }
+
+    private suspend fun syncGamificationForDate(
+        targetDate: LocalDate,
+        today: LocalDate,
+        dailyGoalType: DailyGoalType = DailyGoalType.AT_LEAST_ONE,
+    ) {
+        val allHabits = habitDao.getAllOnce().map { it.toDomain() }
+        val schedulesByHabitId = scheduleDao.getAllOnce().associate { it.habitId to it.toDomain() }
+        val allLogs = logDao.getAllLogsOnce().map { it.toDomain() }
+        val dateStr = targetDate.toString()
+
+        val dayLogs = allLogs.filter { it.date == targetDate }
+        val completedCount = dayLogs.count { it.isCompleted }
+        val scheduledCount = CalendarHistoryCalculator.countScheduledHabitsOnDate(
+            date = targetDate,
+            habits = allHabits,
+            schedulesByHabitId = schedulesByHabitId,
+            loggedHabitIds = dayLogs.map { it.habitId }.toSet(),
+        )
+
+        val dailyGoalRef = "DAILY_GOAL:$dateStr"
+        if (StreakEngine.isDayGoalMet(completedCount, scheduledCount, dailyGoalType)) {
+            xpDao.insertIgnore(
+                XPTransactionEntity(
+                    id = "xp_${UUID.randomUUID()}",
+                    referenceKey = dailyGoalRef,
+                    sourceType = "DAILY_GOAL_BONUS",
+                    amount = GamificationConfig.DAILY_GOAL_BONUS_XP,
+                    date = dateStr,
+                    description = "Daily goal bonus",
+                    createdAtEpochMs = System.currentTimeMillis(),
+                ),
+            )
+        } else {
+            xpDao.deleteByReferenceKey(dailyGoalRef)
+        }
+
+        val allHabitsRef = "ALL_HABITS:$dateStr"
+        if (scheduledCount > 0 && completedCount >= scheduledCount) {
+            xpDao.insertIgnore(
+                XPTransactionEntity(
+                    id = "xp_${UUID.randomUUID()}",
+                    referenceKey = allHabitsRef,
+                    sourceType = "ALL_HABITS_BONUS",
+                    amount = GamificationConfig.ALL_HABITS_BONUS_XP,
+                    date = dateStr,
+                    description = "All scheduled habits bonus",
+                    createdAtEpochMs = System.currentTimeMillis(),
+                ),
+            )
+        } else {
+            xpDao.deleteByReferenceKey(allHabitsRef)
+        }
+
+        val shieldEvents = gamificationDao.getAllShieldEventsOnce()
+        val earnedShields = shieldEvents.count { it.eventType == "EARNED" }
+        val consumedShields = shieldEvents.count { it.eventType == "CONSUMED" }
+        var availableShields = (earnedShields - consumedShields).coerceAtLeast(0)
+        val protectedDates = shieldEvents
+            .filter { it.eventType == "CONSUMED" }
+            .map { LocalDate.parse(it.date) }
+            .toMutableSet()
+
+        // Auto-apply an available shield if yesterday was a missed eligible day
+        if (availableShields > 0) {
+            val missedYesterday = StreakEngine.findLatestMissedEligibleDate(
+                today = today,
+                habits = allHabits,
+                schedulesByHabitId = schedulesByHabitId,
+                logs = allLogs,
+                goalType = dailyGoalType,
+                alreadyProtectedDates = protectedDates,
+            )
+            if (missedYesterday != null) {
+                val inserted = gamificationDao.insertShieldEventIgnore(
+                    StreakShieldEntity(
+                        id = "sh_${UUID.randomUUID()}",
+                        eventType = "CONSUMED",
+                        date = missedYesterday.toString(),
+                        source = "AUTO_SHIELD",
+                        createdAtEpochMs = System.currentTimeMillis(),
+                    ),
+                )
+                if (inserted > 0) {
+                    protectedDates.add(missedYesterday)
+                    availableShields -= 1
+                }
+            }
+        }
+
+        val dailyStreak = StreakEngine.calculateDailyStreak(
+            today = today,
+            habits = allHabits,
+            schedulesByHabitId = schedulesByHabitId,
+            logs = allLogs,
+            goalType = dailyGoalType,
+            shieldProtectedDates = protectedDates,
+        )
+
+        // Milestones (awarded at most once)
+        GamificationConfig.milestones
+            .filter { dailyStreak.bestStreak >= it.days }
+            .forEach { milestone ->
+                val inserted = gamificationDao.insertAchievementIgnore(
+                    UserAchievementEntity(
+                        id = "ach_${UUID.randomUUID()}",
+                        achievementCode = milestone.code,
+                        title = milestone.title,
+                        description = milestone.description,
+                        xpReward = milestone.xpReward,
+                        unlockedAtEpochMs = System.currentTimeMillis(),
+                        contextDate = today.toString(),
+                    ),
+                )
+                if (inserted > 0) {
+                    xpDao.insertIgnore(
+                        XPTransactionEntity(
+                            id = "xp_${UUID.randomUUID()}",
+                            referenceKey = "MILESTONE:${milestone.code}",
+                            sourceType = "MILESTONE",
+                            amount = milestone.xpReward,
+                            date = today.toString(),
+                            description = "Milestone: ${milestone.title}",
+                            createdAtEpochMs = System.currentTimeMillis(),
+                        ),
+                    )
+                }
+            }
+
+        // Earnable Streak Shield at 7-day milestone (max inventory = 1)
+        if (dailyStreak.bestStreak >= GamificationConfig.SHIELD_UNLOCK_STREAK_DAYS &&
+            availableShields < GamificationConfig.MAX_STREAK_SHIELDS
+        ) {
+            gamificationDao.insertShieldEventIgnore(
+                StreakShieldEntity(
+                    id = "sh_${UUID.randomUUID()}",
+                    eventType = "EARNED",
+                    date = today.toString(),
+                    source = "STREAK_${GamificationConfig.SHIELD_UNLOCK_STREAK_DAYS}",
+                    createdAtEpochMs = System.currentTimeMillis(),
+                ),
+            )
+        }
+
+        // Weekly consistency rewards (calendar week Mon..Sun)
+        val weekStart = targetDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val weekEnd = weekStart.plusDays(6)
+        val qualifyingDaysInWeek = dailyStreak.qualifiedDates.count {
+            !it.isBefore(weekStart) && !it.isAfter(weekEnd)
+        }
+        GamificationConfig.weeklyRewardTiers.forEach { (tier, xpReward) ->
+            if (qualifyingDaysInWeek >= tier) {
+                val weekStr = weekStart.toString()
+                val inserted = gamificationDao.insertWeeklyRewardIgnore(
+                    WeeklyRewardEntity(
+                        id = "wk_${UUID.randomUUID()}",
+                        weekStartDate = weekStr,
+                        tier = tier,
+                        xpAwarded = xpReward,
+                        awardedAtEpochMs = System.currentTimeMillis(),
+                    ),
+                )
+                if (inserted > 0) {
+                    xpDao.insertIgnore(
+                        XPTransactionEntity(
+                            id = "xp_${UUID.randomUUID()}",
+                            referenceKey = "WEEKLY:$weekStr:$tier",
+                            sourceType = "WEEKLY_REWARD",
+                            amount = xpReward,
+                            date = today.toString(),
+                            description = "Weekly consistency ($tier days)",
+                            createdAtEpochMs = System.currentTimeMillis(),
+                        ),
+                    )
+                }
+            }
         }
     }
 

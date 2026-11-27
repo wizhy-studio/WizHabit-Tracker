@@ -80,13 +80,16 @@ class HabitRepositoryTest {
         repository.toggleBinaryCompletion(id, today)
         var dash = repository.observeTodayDashboard(today).first()
         assertEquals(1, dash.completedCount)
-        assertEquals(10, dash.todayXp)
+        // 10 XP habit + 20 XP daily goal + 10 XP all scheduled = 40 XP
+        assertEquals(40, dash.todayXp)
+        assertEquals(1, dash.currentDailyStreak)
 
-        // Uncheck reverses XP cleanly
+        // Uncheck reverses all XP bonuses cleanly
         repository.toggleBinaryCompletion(id, today)
         dash = repository.observeTodayDashboard(today).first()
         assertEquals(0, dash.completedCount)
         assertEquals(0, dash.todayXp)
+        assertEquals(0, dash.currentDailyStreak)
     }
 
     @Test
@@ -113,12 +116,12 @@ class HabitRepositoryTest {
         assertFalse(dash.dueHabits.first().isCompleted)
         assertEquals(0, dash.todayXp)
 
-        // Third entry reaches target 8.0 (capped) and awards 10 XP once
+        // Third entry reaches target 8.0 (capped) and awards 10 XP + bonuses (40 XP)
         repository.addMeasurableProgress(id, today, 3.0)
         dash = repository.observeTodayDashboard(today).first()
         assertEquals(8.0, dash.dueHabits.first().currentProgress, 0.01)
         assertTrue(dash.dueHabits.first().isCompleted)
-        assertEquals(10, dash.todayXp)
+        assertEquals(40, dash.todayXp)
 
         // Undo drops below target and reverses XP
         repository.undoLastProgressEntry(id, today)

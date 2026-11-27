@@ -12,6 +12,9 @@ interface ScheduleDao {
     @Query("SELECT * FROM habit_schedules")
     fun observeAll(): Flow<List<HabitScheduleEntity>>
 
+    @Query("SELECT * FROM habit_schedules")
+    suspend fun getAllOnce(): List<HabitScheduleEntity>
+
     @Query("SELECT * FROM habit_schedules WHERE habitId = :habitId LIMIT 1")
     fun observeForHabit(habitId: String): Flow<HabitScheduleEntity?>
 

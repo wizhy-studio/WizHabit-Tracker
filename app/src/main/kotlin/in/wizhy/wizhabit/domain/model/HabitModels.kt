@@ -107,6 +107,9 @@ data class TodayDashboardState(
     val archivedCount: Int,
     val todayXp: Int,
     val totalXp: Int,
+    val currentDailyStreak: Int = 0,
+    val bestDailyStreak: Int = 0,
+    val isDailyGoalMet: Boolean = false,
 ) {
     val completedCount: Int get() = dueHabits.count { it.isCompleted }
     val scheduledCount: Int get() = dueHabits.size
@@ -125,6 +128,7 @@ data class HabitDetailData(
     val todayEntries: List<HabitProgressEntry>,
     val recentLogs: List<HabitLog>,
     val totalCompletions: Int,
+    val streakResult: HabitStreakResult? = null,
 )
 
 object HabitCatalog {

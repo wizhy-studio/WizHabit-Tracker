@@ -205,15 +205,16 @@ fun HabitDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(WizHabitSpacing.sm),
                 ) {
                     StatBentoCard(
-                        label = "Total Completions",
-                        value = detail.totalCompletions.toString(),
+                        label = "Current Streak",
+                        value = "${detail.streakResult?.currentStreak ?: 0}d",
+                        subtitle = "Best: ${detail.streakResult?.bestStreak ?: 0}d",
                         icon = Icons.Rounded.CheckCircle,
                         modifier = Modifier.weight(1f),
                     )
                     StatBentoCard(
-                        label = "Schedule",
-                        value = scheduleSummary,
-                        subtitle = "Since ${habit.startDate}",
+                        label = "Consistency",
+                        value = "${detail.streakResult?.completionRatePercent ?: 0}%",
+                        subtitle = "$scheduleSummary • ${detail.totalCompletions} done",
                         icon = Icons.Rounded.CalendarToday,
                         modifier = Modifier.weight(1f),
                     )
