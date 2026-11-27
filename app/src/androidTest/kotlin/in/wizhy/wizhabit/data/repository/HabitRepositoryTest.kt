@@ -226,4 +226,39 @@ class HabitRepositoryTest {
         repository.toggleBinaryCompletion(habitId, tomorrow, today)
         assertNull(database.habitLogDao().getLog(habitId, tomorrow.toString()))
     }
+
+    @Test
+    fun profileData_awardsMilestoneAndWeeklyRewardOnceWithoutDuplication() = runBlocking {
+        val d1 = today.minusDays(2) // Wed
+        val d2 = today.minusDays(1) // Thu
+        val d3 = today // Fri
+        val habitId = repository.saveHabit(
+            existingHabitId = null,
+            name = "Stretch",
+            description = "",
+            categoryId = "cat_fitness",
+            iconKey = "fitness",
+            colorHex = 0xFFC96A4BL,
+            trackingType = TrackingType.BINARY,
+            targetValue = 1.0,
+            unit = "",
+            incrementValue = 1.0,
+            startDate = d1,
+            endDate = null,
+        )
+
+        repository.toggleBinaryCompletion(habitId, d1, today)
+        repository.toggleBinaryCompletion(habitId, d2, today)
+        repository.toggleBinaryCompletion(habitId, d3, today)
+
+        val profile = repository.observeProfileData(today).first()
+        assertEquals(3, profile.currentDailyStreak)
+        assertEquals(3, profile.qualifyingDaysThisWeek)
+        assertTrue(profile.achievements.first { it.definition.code == "MILESTONE_3" }.isUnlocked)
+        assertTrue(profile.weeklyTiers.first { it.tierDays == 3 }.isUnlockedThisWeek)
+
+        // Verify no duplicate milestone or weekly reward rows
+        assertEquals(1, database.gamificationDao().getAllAchievementsOnce().count { it.achievementCode == "MILESTONE_3" })
+        assertEquals(1, database.gamificationDao().getAllWeeklyRewardsOnce().count { it.tier == 3 })
+    }
 }

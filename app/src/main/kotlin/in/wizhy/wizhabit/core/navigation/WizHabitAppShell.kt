@@ -28,7 +28,8 @@ import `in`.wizhy.wizhabit.feature.calendar.CalendarScreen
 import `in`.wizhy.wizhabit.feature.calendar.CalendarViewModel
 import `in`.wizhy.wizhabit.feature.habits.HabitDetailScreen
 import `in`.wizhy.wizhabit.feature.habits.HabitEditorSheet
-import `in`.wizhy.wizhabit.feature.profile.ProfilePlaceholderScreen
+import `in`.wizhy.wizhabit.feature.profile.ProfileScreen
+import `in`.wizhy.wizhabit.feature.profile.ProfileViewModel
 import `in`.wizhy.wizhabit.feature.statistics.StatsScreen
 import `in`.wizhy.wizhabit.feature.statistics.StatsViewModel
 import `in`.wizhy.wizhabit.feature.today.TodayScreen
@@ -54,9 +55,13 @@ fun WizHabitAppShell(
     val statsViewModel: StatsViewModel = viewModel(
         factory = StatsViewModel.Factory(repository),
     )
+    val profileViewModel: ProfileViewModel = viewModel(
+        factory = ProfileViewModel.Factory(repository),
+    )
     val dashboardState by todayViewModel.dashboardState.collectAsStateWithLifecycle()
     val calendarState by calendarViewModel.uiState.collectAsStateWithLifecycle()
     val statsState by statsViewModel.uiState.collectAsStateWithLifecycle()
+    val profileState by profileViewModel.uiState.collectAsStateWithLifecycle()
     val categories by todayViewModel.categories.collectAsStateWithLifecycle()
     val archivedHabits by todayViewModel.archivedHabits.collectAsStateWithLifecycle()
 
@@ -222,9 +227,15 @@ fun WizHabitAppShell(
                         state = statsState,
                         onHabitClick = { id -> selectedHabitId = id },
                     )
-                    TopLevelDestination.PROFILE -> ProfilePlaceholderScreen(
+                    TopLevelDestination.PROFILE -> ProfileScreen(
+                        state = profileState,
                         currentThemeMode = themeMode,
                         onThemeModeChange = onThemeModeChange,
+                        onOpenSettings = {
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Full Settings & Local Backup coming in Phase 7")
+                            }
+                        },
                     )
                 }
             }

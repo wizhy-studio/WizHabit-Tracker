@@ -1,5 +1,10 @@
 package `in`.wizhy.wizhabit.feature.today
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +29,7 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Unarchive
@@ -223,6 +229,44 @@ fun TodayScreen(
                         accentColor = WizHabitTheme.colors.secondary,
                         modifier = Modifier.weight(1f),
                     )
+                }
+            }
+
+            item {
+                AnimatedVisibility(
+                    visible = state.isDailyGoalMet,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    BentoCard(
+                        containerColor = WizHabitTheme.colors.accentLime.copy(alpha = 0.25f),
+                        borderColor = WizHabitTheme.colors.accentLime,
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(WizHabitSpacing.sm),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.EmojiEvents,
+                                contentDescription = null,
+                                tint = WizHabitTheme.colors.primary,
+                                modifier = Modifier.size(24.dp),
+                            )
+                            Column {
+                                Text(
+                                    text = "Daily Goal Complete!",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = WizHabitTheme.colors.textPrimary,
+                                )
+                                Text(
+                                    text = "Streak kept alive at ${state.currentDailyStreak}d • +${state.todayXp} XP earned today.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = WizHabitTheme.colors.textSecondary,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

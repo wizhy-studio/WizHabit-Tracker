@@ -15,6 +15,9 @@ interface XpTransactionDao {
     @Query("SELECT COALESCE(SUM(amount), 0) FROM xp_transactions")
     fun observeTotalXp(): Flow<Int>
 
+    @Query("SELECT * FROM xp_transactions ORDER BY createdAtEpochMs DESC LIMIT :limit")
+    fun observeRecentTransactions(limit: Int = 25): Flow<List<XPTransactionEntity>>
+
     @Query("SELECT * FROM xp_transactions WHERE referenceKey = :referenceKey LIMIT 1")
     suspend fun getByReferenceKey(referenceKey: String): XPTransactionEntity?
 

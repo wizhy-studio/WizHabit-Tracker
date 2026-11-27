@@ -693,6 +693,111 @@ class HabitRepository(
         }
     }
 
+    fun observeProfileData(
+        today: LocalDate,
+        dailyGoalType: DailyGoalType = DailyGoalType.AT_LEAST_ONE,
+        firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+    ): Flow<ProfileScreenData> {
+        val weekStart = today.with(TemporalAdjusters.previousOrSame(firstDayOfWeek))
+        val weekEnd = weekStart.plusDays(6)
+
+        return combine(
+            habitDao.observeAllHabits(),
+            scheduleDao.observeAll(),
+            logDao.observeAllLogs(),
+            xpDao.observeTotalXp(),
+            xpDao.observeRecentTransactions(25),
+            gamificationDao.observeAchievements(),
+            gamificationDao.observeShieldEvents(),
+            gamificationDao.observeWeeklyRewards(),
+        ) { values ->
+            @Suppress("UNCHECKED_CAST")
+            val allHabits = (values[0] as List<HabitEntity>).map { it.toDomain() }
+            @Suppress("UNCHECKED_CAST")
+            val schedulesByHabitId = (values[1] as List<HabitScheduleEntity>).associate { it.habitId to it.toDomain() }
+            @Suppress("UNCHECKED_CAST")
+            val logs = (values[2] as List<HabitLogEntity>).map { it.toDomain() }
+            val totalXp = values[3] as Int
+            @Suppress("UNCHECKED_CAST")
+            val xpEntities = values[4] as List<XPTransactionEntity>
+            @Suppress("UNCHECKED_CAST")
+            val unlockedEntities = values[5] as List<UserAchievementEntity>
+            @Suppress("UNCHECKED_CAST")
+            val shieldEntities = values[6] as List<StreakShieldEntity>
+            @Suppress("UNCHECKED_CAST")
+            val weeklyEntities = values[7] as List<WeeklyRewardEntity>
+
+            val protectedDates = shieldEntities
+                .filter { it.eventType == "CONSUMED" }
+                .map { LocalDate.parse(it.date) }
+                .toSet()
+
+            val dailyStreak = StreakEngine.calculateDailyStreak(
+                today = today,
+                habits = allHabits,
+                schedulesByHabitId = schedulesByHabitId,
+                logs = logs,
+                goalType = dailyGoalType,
+                shieldProtectedDates = protectedDates,
+            )
+
+            val earnedShields = shieldEntities.count { it.eventType == "EARNED" }
+            val consumedShields = shieldEntities.count { it.eventType == "CONSUMED" }
+            val availableShields = (earnedShields - consumedShields)
+                .coerceIn(0, GamificationConfig.MAX_STREAK_SHIELDS)
+
+            val unlockedByCode = unlockedEntities.associateBy { it.achievementCode }
+            val achievements = GamificationConfig.milestones.map { def ->
+                val unlocked = unlockedByCode[def.code]
+                AchievementDisplayItem(
+                    definition = def,
+                    isUnlocked = unlocked != null,
+                    unlockedDate = unlocked?.contextDate,
+                )
+            }
+
+            val weekStartStr = weekStart.toString()
+            val unlockedTiersThisWeek = weeklyEntities
+                .filter { it.weekStartDate == weekStartStr }
+                .map { it.tier }
+                .toSet()
+
+            val qualifyingDaysThisWeek = dailyStreak.qualifiedDates.count {
+                !it.isBefore(weekStart) && !it.isAfter(weekEnd)
+            }
+
+            val weeklyTiers = GamificationConfig.weeklyRewardTiers.entries
+                .sortedBy { it.key }
+                .map { (tier, xp) ->
+                    WeeklyTierDisplay(
+                        tierDays = tier,
+                        xpReward = xp,
+                        isUnlockedThisWeek = tier in unlockedTiersThisWeek,
+                    )
+                }
+
+            ProfileScreenData(
+                totalXp = totalXp,
+                levelProgress = GamificationConfig.calculateLevel(totalXp),
+                currentDailyStreak = dailyStreak.currentStreak,
+                bestDailyStreak = dailyStreak.bestStreak,
+                totalCompletedHabits = logs.count { it.isCompleted },
+                availableShields = availableShields,
+                maxShields = GamificationConfig.MAX_STREAK_SHIELDS,
+                shieldHistory = shieldEntities.map {
+                    ShieldEventItem(it.id, it.eventType, it.date, it.source)
+                },
+                qualifyingDaysThisWeek = qualifyingDaysThisWeek,
+                weeklyTiers = weeklyTiers,
+                achievements = achievements,
+                recentXpTransactions = xpEntities.map {
+                    XpLedgerItem(it.id, it.sourceType, it.amount, it.date, it.description)
+                },
+                today = today,
+            )
+        }
+    }
+
     private suspend fun syncGamificationForDate(
         targetDate: LocalDate,
         today: LocalDate,

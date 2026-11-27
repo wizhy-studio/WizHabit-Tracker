@@ -7,7 +7,7 @@
 - [x] **Phase 3:** Flexible Scheduling and Notifications
 - [x] **Phase 4:** Calendar and Habit History
 - [x] **Phase 5:** Streak Engine, Points and Analytics
-- [ ] **Phase 6:** Profile, Achievements and Rewards
+- [x] **Phase 6:** Profile, Achievements and Rewards
 - [ ] **Phase 7:** Settings, Themes and Data Backup
 - [ ] **Phase 8:** Integration and UI/UX Polish
 - [ ] **Phase 9:** Accessibility, Performance and Device QA

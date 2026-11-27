@@ -4,6 +4,13 @@ All notable changes to **WizHabit** (`in.wizhy.wizhabit`) are documented in this
 
 ## [Unreleased]
 
+### Phase 6 — Profile, Achievements and Rewards (2026-11-28)
+- Added `observeRecentTransactions` in `XpTransactionDao` and `observeProfileData` in `HabitRepository` (`ProfileModels.kt`).
+- Built `ProfileViewModel` and live `ProfileScreen` (WizHabit offline-first identity, Level & XP progression bar, Daily Streak & Total Check-ins, Streak Shield inventory & history, Weekly Consistency Reward tiers, Earned & Locked Achievements with requirements, Appearance switcher, and Recent XP Ledger).
+- Added animated `Daily Goal Complete!` celebration banner in `TodayScreen`.
+- Removed `ProfilePlaceholderScreen` and wired `ProfileScreen` into `WizHabitAppShell`.
+- Added milestone & weekly reward idempotency tests in `HabitRepositoryTest`.
+
 ### Phase 5 — Streak Engine, Points and Analytics (2026-11-28)
 - Implemented centralized `GamificationConfig`, `LevelProgress`, and pure-Kotlin `StreakEngine` (configurable `DailyGoalType`, neutral rest days, individual habit streaks including weekly/monthly period streaks, and earnable Streak Shield logic).
 - Upgraded `WizHabitDatabase` to v3 with `MIGRATION_2_3` (`user_achievements`, `streak_shields`, `weekly_rewards` + unique indexes to prevent duplicate awards; schema `3.json` exported).

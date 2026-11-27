@@ -1,5 +1,13 @@
 # WizHabit — QA Report
 
+## Phase 6 — Profile, Achievements and Rewards (2026-11-28)
+| Check | Status | Notes |
+|---|---|---|
+| Debug APK Build (`.\gradlew.bat assembleDebug`) | PASS | Live `ProfileScreen`, `ProfileViewModel`, and Today celebration banner |
+| JVM Unit Tests (`.\gradlew.bat testDebugUnitTest`) | PASS | All JVM suites passed |
+| Instrumented Test Compilation (`compileDebugAndroidTestKotlin`) | PASS | `HabitRepositoryTest` (with milestone/weekly reward idempotency test) + `WizHabitShellTest` compiled |
+| Instrumented Device Execution (`connectedDebugAndroidTest`) | NOT TESTED | No emulator/device attached in Phase 6 |
+
 ## Phase 5 — Streak Engine, Points and Analytics (2026-11-28)
 | Check | Status | Notes |
 |---|---|---|
