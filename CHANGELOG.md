@@ -4,6 +4,15 @@ All notable changes to **WizHabit** (`in.wizhy.wizhabit`) are documented in this
 
 ## [Unreleased]
 
+### Phase 3 — Flexible Scheduling and Notifications (2026-11-27)
+- Implemented pure-Kotlin `ScheduleEvaluator` (`DAILY`, `WEEKDAYS`, `TIMES_PER_WEEK`, `TIMES_PER_MONTH`, `EVERY_N_DAYS`, `CUSTOM`), `DayStatus` (`COMPLETED`, `SCHEDULED`, `MISSED`, `REST_DAY`, `FUTURE`), period progress calculation, and timezone-aware `nextReminderTrigger`.
+- Upgraded `WizHabitDatabase` from v1 to v2 with explicit `MIGRATION_1_2` (`habit_schedules` and `reminders` tables + exported schema `2.json`).
+- Added WorkManager (`2.12.0`) battery-conscious reminder scheduling (`ReminderScheduler`, `ReminderWorker`, `ReminderNotificationHelper`) without requesting `SCHEDULE_EXACT_ALARM`.
+- Added `ReminderLifecycleReceiver` for `BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED`, `MY_PACKAGE_REPLACED`, and `DATE_CHANGED`.
+- Added `POST_NOTIFICATIONS` permission rationale flow and per-habit reminder management in `HabitDetailScreen`, schedule configuration in `HabitEditorSheet`, period progress display in `TodayScreen`, and notification deep-linking to `HabitDetailScreen` in `MainActivity`/`WizHabitAppShell`.
+- Fixed 2 Compose AutoMirrored icon deprecation warnings (`DirectionsRun`, `Undo`).
+- Added JVM unit tests (`ScheduleEvaluatorTest`) and instrumented repository reminder tests (`HabitRepositoryTest`).
+
 ### Phase 2 — Today Dashboard and Habit Management (2026-11-27)
 - Added KSP (`2.3.14`) and Room (`2.8.5`) with schema export enabled (`app/schemas/`).
 - Implemented `WizHabitDatabase` v1 with `CategoryEntity`, `HabitEntity`, `HabitLogEntity` (unique `(habitId, date)` index, preserved on habit deletion unless explicitly purged), `HabitProgressEntryEntity`, and `XPTransactionEntity` (unique `referenceKey` index preventing duplicate XP).

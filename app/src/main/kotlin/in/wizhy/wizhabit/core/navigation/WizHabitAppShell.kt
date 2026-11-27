@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +23,7 @@ import `in`.wizhy.wizhabit.core.designsystem.theme.WizHabitTheme
 import `in`.wizhy.wizhabit.core.designsystem.theme.WizHabitThemeMode
 import `in`.wizhy.wizhabit.data.repository.HabitRepository
 import `in`.wizhy.wizhabit.domain.model.Habit
+import `in`.wizhy.wizhabit.domain.model.HabitSchedule
 import `in`.wizhy.wizhabit.feature.calendar.CalendarPlaceholderScreen
 import `in`.wizhy.wizhabit.feature.habits.HabitDetailScreen
 import `in`.wizhy.wizhabit.feature.habits.HabitEditorSheet
@@ -37,6 +39,8 @@ fun WizHabitAppShell(
     repository: HabitRepository,
     themeMode: WizHabitThemeMode,
     onThemeModeChange: (WizHabitThemeMode) -> Unit,
+    deepLinkHabitId: String? = null,
+    onConsumeDeepLink: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val todayViewModel: TodayViewModel = viewModel(
@@ -50,6 +54,14 @@ fun WizHabitAppShell(
     var selectedHabitId by rememberSaveable { mutableStateOf<String?>(null) }
     var showHabitEditor by rememberSaveable { mutableStateOf(false) }
     var editingHabit by remember { mutableStateOf<Habit?>(null) }
+    var editingSchedule by remember { mutableStateOf<HabitSchedule?>(null) }
+
+    LaunchedEffect(deepLinkHabitId) {
+        if (!deepLinkHabitId.isNullOrBlank()) {
+            selectedHabitId = deepLinkHabitId
+            onConsumeDeepLink()
+        }
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -71,6 +83,7 @@ fun WizHabitAppShell(
             onBack = { selectedHabitId = null },
             onEdit = {
                 editingHabit = detail?.habit
+                editingSchedule = detail?.schedule
                 showHabitEditor = true
             },
             onToggleBinary = {
@@ -112,6 +125,25 @@ fun WizHabitAppShell(
                     }
                 }
             },
+            onAddReminder = { hour, minute, daysMask, message ->
+                val id = selectedHabitId ?: return@HabitDetailScreen
+                scope.launch {
+                    repository.saveReminder(
+                        habitId = id,
+                        hour = hour,
+                        minute = minute,
+                        daysOfWeekMask = daysMask,
+                        message = message,
+                    )
+                    snackbarHostState.showSnackbar("Reminder scheduled")
+                }
+            },
+            onToggleReminder = { reminderId ->
+                scope.launch { repository.toggleReminderEnabled(reminderId) }
+            },
+            onDeleteReminder = { reminderId ->
+                scope.launch { repository.deleteReminder(reminderId) }
+            },
         )
     } else {
         BackHandler(enabled = currentDestination != TopLevelDestination.TODAY) {
@@ -133,6 +165,7 @@ fun WizHabitAppShell(
                     },
                     onAddHabitClick = {
                         editingHabit = null
+                        editingSchedule = null
                         showHabitEditor = true
                     },
                 )
@@ -160,6 +193,7 @@ fun WizHabitAppShell(
                         onHabitClick = { id -> selectedHabitId = id },
                         onAddHabitClick = {
                             editingHabit = null
+                            editingSchedule = null
                             showHabitEditor = true
                         },
                     )
@@ -177,6 +211,7 @@ fun WizHabitAppShell(
     if (showHabitEditor) {
         HabitEditorSheet(
             existingHabit = editingHabit,
+            existingSchedule = editingSchedule,
             categories = categories,
             onCreateCustomCategory = { name, onCreated ->
                 scope.launch {
@@ -184,7 +219,7 @@ fun WizHabitAppShell(
                     onCreated(created)
                 }
             },
-            onSave = { existingId, name, desc, catId, iconKey, colorHex, type, target, unit, inc, start, end ->
+            onSave = { existingId, name, desc, catId, iconKey, colorHex, type, target, unit, inc, start, end, schType, daysMask, schTarget, intervalDays ->
                 scope.launch {
                     repository.saveHabit(
                         existingHabitId = existingId,
@@ -199,9 +234,14 @@ fun WizHabitAppShell(
                         incrementValue = inc,
                         startDate = start,
                         endDate = end,
+                        scheduleType = schType,
+                        daysOfWeekMask = daysMask,
+                        scheduleTargetCount = schTarget,
+                        intervalDays = intervalDays,
                     )
                     showHabitEditor = false
                     editingHabit = null
+                    editingSchedule = null
                     snackbarHostState.showSnackbar(
                         if (existingId == null) "Habit \"$name\" created" else "Habit updated",
                     )
@@ -210,6 +250,7 @@ fun WizHabitAppShell(
             onDismiss = {
                 showHabitEditor = false
                 editingHabit = null
+                editingSchedule = null
             },
         )
     }

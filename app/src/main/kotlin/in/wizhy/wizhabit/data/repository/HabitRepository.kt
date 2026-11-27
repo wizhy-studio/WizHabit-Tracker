@@ -6,12 +6,20 @@ import `in`.wizhy.wizhabit.core.database.entity.CategoryEntity
 import `in`.wizhy.wizhabit.core.database.entity.HabitEntity
 import `in`.wizhy.wizhabit.core.database.entity.HabitLogEntity
 import `in`.wizhy.wizhabit.core.database.entity.HabitProgressEntryEntity
+import `in`.wizhy.wizhabit.core.database.entity.HabitScheduleEntity
+import `in`.wizhy.wizhabit.core.database.entity.ReminderEntity
 import `in`.wizhy.wizhabit.core.database.entity.XPTransactionEntity
+import `in`.wizhy.wizhabit.core.notifications.NoOpReminderController
+import `in`.wizhy.wizhabit.core.notifications.ReminderController
+import `in`.wizhy.wizhabit.domain.calculation.ScheduleEvaluator
 import `in`.wizhy.wizhabit.domain.model.Category
 import `in`.wizhy.wizhabit.domain.model.Habit
 import `in`.wizhy.wizhabit.domain.model.HabitDetailData
 import `in`.wizhy.wizhabit.domain.model.HabitLog
 import `in`.wizhy.wizhabit.domain.model.HabitProgressEntry
+import `in`.wizhy.wizhabit.domain.model.HabitReminder
+import `in`.wizhy.wizhabit.domain.model.HabitSchedule
+import `in`.wizhy.wizhabit.domain.model.ScheduleType
 import `in`.wizhy.wizhabit.domain.model.TodayDashboardState
 import `in`.wizhy.wizhabit.domain.model.TodayHabitItem
 import `in`.wizhy.wizhabit.domain.model.TrackingType
@@ -19,6 +27,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
+import java.time.YearMonth
 import java.util.UUID
 
 object XpConfig {
@@ -27,11 +36,14 @@ object XpConfig {
 
 class HabitRepository(
     private val database: WizHabitDatabase,
+    private val reminderController: ReminderController = NoOpReminderController,
 ) {
     private val categoryDao = database.categoryDao()
     private val habitDao = database.habitDao()
     private val logDao = database.habitLogDao()
     private val xpDao = database.xpTransactionDao()
+    private val scheduleDao = database.scheduleDao()
+    private val reminderDao = database.reminderDao()
 
     suspend fun ensureDefaultCategoriesSeeded() {
         if (categoryDao.count() > 0) return
@@ -55,13 +67,14 @@ class HabitRepository(
         habitDao.observeArchivedHabits().map { list -> list.map { it.toDomain() } }
 
     fun observeTodayDashboard(date: LocalDate): Flow<TodayDashboardState> {
-        val dateStr = date.toString()
+        val monthStart = YearMonth.from(date).atDay(1).minusDays(7)
         return combine(
             habitDao.observeActiveHabits(),
             habitDao.observeArchivedHabits(),
             categoryDao.observeAll(),
-            logDao.observeLogsForDate(dateStr),
-            xpDao.observeXpForDate(dateStr),
+            scheduleDao.observeAll(),
+            logDao.observeLogsInRange(monthStart.toString(), date.toString()),
+            xpDao.observeXpForDate(date.toString()),
             xpDao.observeTotalXp(),
         ) { values ->
             @Suppress("UNCHECKED_CAST")
@@ -71,21 +84,39 @@ class HabitRepository(
             @Suppress("UNCHECKED_CAST")
             val categoryEntities = values[2] as List<CategoryEntity>
             @Suppress("UNCHECKED_CAST")
-            val logEntities = values[3] as List<HabitLogEntity>
-            val todayXp = values[4] as Int
-            val totalXp = values[5] as Int
+            val scheduleEntities = values[3] as List<HabitScheduleEntity>
+            @Suppress("UNCHECKED_CAST")
+            val rangeLogEntities = values[4] as List<HabitLogEntity>
+            val todayXp = values[5] as Int
+            val totalXp = values[6] as Int
 
             val categoriesById = categoryEntities.associate { it.id to it.toDomain() }
-            val logsByHabitId = logEntities.associate { it.habitId to it.toDomain() }
+            val schedulesByHabitId = scheduleEntities.associate { it.habitId to it.toDomain() }
+            val rangeLogs = rangeLogEntities.map { it.toDomain() }
+            val todayLogsByHabitId = rangeLogs.filter { it.date == date }.associateBy { it.habitId }
+            val completedDatesByHabit = rangeLogs
+                .filter { it.isCompleted }
+                .groupBy { it.habitId }
+                .mapValues { (_, logs) -> logs.map { it.date }.toSet() }
+
             val activeHabits = activeEntities.map { it.toDomain() }
 
             val dueHabits = activeHabits
-                .filter { it.isDueOn(date) }
-                .map { habit ->
+                .mapNotNull { habit ->
+                    if (habit.isArchived || habit.isPaused) return@mapNotNull null
+                    val schedule = schedulesByHabitId[habit.id] ?: defaultScheduleFor(habit)
+                    if (!ScheduleEvaluator.isScheduledOn(schedule, date)) return@mapNotNull null
+                    val periodProgress = ScheduleEvaluator.evaluatePeriodProgress(
+                        schedule = schedule,
+                        referenceDate = date,
+                        completedDates = completedDatesByHabit[habit.id].orEmpty(),
+                    )
                     TodayHabitItem(
                         habit = habit,
                         category = categoriesById[habit.categoryId],
-                        log = logsByHabitId[habit.id],
+                        log = todayLogsByHabitId[habit.id],
+                        schedule = schedule,
+                        periodProgress = periodProgress,
                     )
                 }
 
@@ -106,16 +137,31 @@ class HabitRepository(
         return combine(
             habitDao.observeHabitById(habitId),
             categoryDao.observeAll(),
+            scheduleDao.observeForHabit(habitId),
+            reminderDao.observeForHabit(habitId),
             logDao.observeLogsForHabit(habitId),
             logDao.observeProgressEntries(habitId, dateStr),
-        ) { habitEntity, categories, logs, entries ->
-            val habit = habitEntity?.toDomain() ?: return@combine null
+        ) { values ->
+            val habitEntity = values[0] as HabitEntity? ?: return@combine null
+            @Suppress("UNCHECKED_CAST")
+            val categories = values[1] as List<CategoryEntity>
+            val scheduleEntity = values[2] as HabitScheduleEntity?
+            @Suppress("UNCHECKED_CAST")
+            val reminderEntities = values[3] as List<ReminderEntity>
+            @Suppress("UNCHECKED_CAST")
+            val logs = values[4] as List<HabitLogEntity>
+            @Suppress("UNCHECKED_CAST")
+            val entries = values[5] as List<HabitProgressEntryEntity>
+
+            val habit = habitEntity.toDomain()
             val category = categories.firstOrNull { it.id == habit.categoryId }?.toDomain()
             val domainLogs = logs.map { it.toDomain() }
             val todayLog = domainLogs.firstOrNull { it.date == date }
             HabitDetailData(
                 habit = habit,
                 category = category,
+                schedule = scheduleEntity?.toDomain() ?: defaultScheduleFor(habit),
+                reminders = reminderEntities.map { it.toDomain() },
                 todayLog = todayLog,
                 todayEntries = entries.map { it.toDomain() },
                 recentLogs = domainLogs.take(14),
@@ -163,6 +209,10 @@ class HabitRepository(
         incrementValue: Double,
         startDate: LocalDate,
         endDate: LocalDate?,
+        scheduleType: ScheduleType = ScheduleType.DAILY,
+        daysOfWeekMask: Int = HabitSchedule.ALL_DAYS_MASK,
+        scheduleTargetCount: Int = 3,
+        intervalDays: Int = 2,
     ): String {
         val cleanName = name.trim()
         require(cleanName.isNotEmpty()) { "Habit name cannot be blank" }
@@ -170,51 +220,113 @@ class HabitRepository(
         val safeIncrement = if (trackingType == TrackingType.BINARY) 1.0 else incrementValue.coerceAtLeast(0.1)
         val safeUnit = if (trackingType == TrackingType.BINARY) "" else unit.trim().ifEmpty { "times" }
 
-        val existing = existingHabitId?.let { habitDao.getHabitById(it) }
-        if (existing == null) {
-            val id = "hab_${UUID.randomUUID()}"
-            val sortOrder = habitDao.getMaxActiveSortOrder() + 1
-            habitDao.insert(
-                HabitEntity(
-                    id = id,
-                    name = cleanName,
-                    description = description.trim(),
-                    categoryId = categoryId,
-                    iconKey = iconKey,
-                    colorHex = colorHex,
-                    trackingType = trackingType.name,
-                    targetValue = safeTarget,
-                    unit = safeUnit,
-                    incrementValue = safeIncrement,
+        return database.withTransaction {
+            val existing = existingHabitId?.let { habitDao.getHabitById(it) }
+            val habitId = if (existing == null) {
+                val id = "hab_${UUID.randomUUID()}"
+                val sortOrder = habitDao.getMaxActiveSortOrder() + 1
+                habitDao.insert(
+                    HabitEntity(
+                        id = id,
+                        name = cleanName,
+                        description = description.trim(),
+                        categoryId = categoryId,
+                        iconKey = iconKey,
+                        colorHex = colorHex,
+                        trackingType = trackingType.name,
+                        targetValue = safeTarget,
+                        unit = safeUnit,
+                        incrementValue = safeIncrement,
+                        startDate = startDate.toString(),
+                        endDate = endDate?.toString(),
+                        isArchived = false,
+                        isPaused = false,
+                        sortOrder = sortOrder,
+                        createdAtEpochMs = System.currentTimeMillis(),
+                        archivedAtEpochMs = null,
+                    ),
+                )
+                id
+            } else {
+                habitDao.update(
+                    existing.copy(
+                        name = cleanName,
+                        description = description.trim(),
+                        categoryId = categoryId,
+                        iconKey = iconKey,
+                        colorHex = colorHex,
+                        trackingType = trackingType.name,
+                        targetValue = safeTarget,
+                        unit = safeUnit,
+                        incrementValue = safeIncrement,
+                        startDate = startDate.toString(),
+                        endDate = endDate?.toString(),
+                    ),
+                )
+                existing.id
+            }
+
+            val existingSchedule = scheduleDao.getForHabit(habitId)
+            scheduleDao.upsert(
+                HabitScheduleEntity(
+                    id = existingSchedule?.id ?: "sch_${UUID.randomUUID()}",
+                    habitId = habitId,
+                    scheduleType = scheduleType.name,
+                    daysOfWeekMask = if (daysOfWeekMask == 0) HabitSchedule.ALL_DAYS_MASK else daysOfWeekMask,
+                    targetCount = scheduleTargetCount.coerceAtLeast(1),
+                    intervalDays = intervalDays.coerceAtLeast(1),
                     startDate = startDate.toString(),
                     endDate = endDate?.toString(),
-                    isArchived = false,
-                    isPaused = false,
-                    sortOrder = sortOrder,
-                    createdAtEpochMs = System.currentTimeMillis(),
-                    archivedAtEpochMs = null,
                 ),
             )
-            return id
-        } else {
-            // Historical logs in habit_logs remain untouched when habit settings change.
-            habitDao.update(
-                existing.copy(
-                    name = cleanName,
-                    description = description.trim(),
-                    categoryId = categoryId,
-                    iconKey = iconKey,
-                    colorHex = colorHex,
-                    trackingType = trackingType.name,
-                    targetValue = safeTarget,
-                    unit = safeUnit,
-                    incrementValue = safeIncrement,
-                    startDate = startDate.toString(),
-                    endDate = endDate?.toString(),
-                ),
-            )
-            return existing.id
+
+            habitId
         }
+    }
+
+    suspend fun saveReminder(
+        habitId: String,
+        hour: Int,
+        minute: Int,
+        daysOfWeekMask: Int,
+        message: String,
+        existingReminderId: String? = null,
+        isEnabled: Boolean = true,
+    ): HabitReminder {
+        val entity = ReminderEntity(
+            id = existingReminderId ?: "rem_${UUID.randomUUID()}",
+            habitId = habitId,
+            isEnabled = isEnabled,
+            hour = hour.coerceIn(0, 23),
+            minute = minute.coerceIn(0, 59),
+            daysOfWeekMask = if (daysOfWeekMask == 0) HabitSchedule.ALL_DAYS_MASK else daysOfWeekMask,
+            message = message.trim(),
+        )
+        reminderDao.upsert(entity)
+        val domain = entity.toDomain()
+        if (domain.isEnabled) {
+            reminderController.schedule(domain)
+        } else {
+            reminderController.cancel(domain.id)
+        }
+        return domain
+    }
+
+    suspend fun toggleReminderEnabled(reminderId: String) {
+        val existing = reminderDao.getById(reminderId) ?: return
+        val updated = existing.copy(isEnabled = !existing.isEnabled)
+        reminderDao.upsert(updated)
+        val domain = updated.toDomain()
+        if (domain.isEnabled) {
+            reminderController.schedule(domain)
+        } else {
+            reminderController.cancel(domain.id)
+        }
+    }
+
+    suspend fun deleteReminder(reminderId: String) {
+        reminderDao.deleteById(reminderId)
+        reminderController.cancel(reminderId)
     }
 
     suspend fun toggleBinaryCompletion(habitId: String, date: LocalDate) {
@@ -266,7 +378,6 @@ class HabitRepository(
             val currentProgress = existingLog?.progressValue ?: 0.0
             val target = habit.targetValue.coerceAtLeast(0.1)
 
-            // Do not allow exceeding target from standard progress taps
             if (currentProgress >= target) return@withTransaction
 
             val appliedDelta = (target - currentProgress).coerceAtMost(delta)
@@ -342,21 +453,37 @@ class HabitRepository(
 
     suspend fun archiveHabit(habitId: String) {
         val existing = habitDao.getHabitById(habitId) ?: return
+        val reminders = reminderDao.getForHabit(habitId)
         habitDao.update(existing.copy(isArchived = true, archivedAtEpochMs = System.currentTimeMillis()))
+        reminderController.cancelAll(reminders.map { it.id })
     }
 
     suspend fun restoreHabit(habitId: String) {
         val existing = habitDao.getHabitById(habitId) ?: return
         val nextOrder = habitDao.getMaxActiveSortOrder() + 1
         habitDao.update(existing.copy(isArchived = false, archivedAtEpochMs = null, sortOrder = nextOrder))
+        if (!existing.isPaused) {
+            reminderDao.getForHabit(habitId)
+                .filter { it.isEnabled }
+                .forEach { reminderController.schedule(it.toDomain()) }
+        }
     }
 
     suspend fun togglePauseHabit(habitId: String) {
         val existing = habitDao.getHabitById(habitId) ?: return
-        habitDao.update(existing.copy(isPaused = !existing.isPaused))
+        val nowPaused = !existing.isPaused
+        habitDao.update(existing.copy(isPaused = nowPaused))
+        val reminders = reminderDao.getForHabit(habitId)
+        if (nowPaused) {
+            reminderController.cancelAll(reminders.map { it.id })
+        } else if (!existing.isArchived) {
+            reminders.filter { it.isEnabled }.forEach { reminderController.schedule(it.toDomain()) }
+        }
     }
 
     suspend fun deleteHabit(habitId: String, deleteHistory: Boolean) {
+        val reminders = reminderDao.getForHabit(habitId)
+        reminderController.cancelAll(reminders.map { it.id })
         database.withTransaction {
             habitDao.deleteById(habitId)
             if (deleteHistory) {
@@ -385,6 +512,15 @@ class HabitRepository(
             }
         }
     }
+
+    private fun defaultScheduleFor(habit: Habit) = HabitSchedule(
+        id = "default_${habit.id}",
+        habitId = habit.id,
+        scheduleType = ScheduleType.DAILY,
+        daysOfWeekMask = HabitSchedule.ALL_DAYS_MASK,
+        startDate = habit.startDate,
+        endDate = habit.endDate,
+    )
 
     private fun xpReferenceKey(habitId: String, dateStr: String): String =
         "HABIT_COMPLETE:$habitId:$dateStr"
@@ -437,4 +573,25 @@ private fun HabitProgressEntryEntity.toDomain() = HabitProgressEntry(
     date = LocalDate.parse(date),
     deltaValue = deltaValue,
     recordedAtEpochMs = recordedAtEpochMs,
+)
+
+private fun HabitScheduleEntity.toDomain() = HabitSchedule(
+    id = id,
+    habitId = habitId,
+    scheduleType = runCatching { ScheduleType.valueOf(scheduleType) }.getOrDefault(ScheduleType.DAILY),
+    daysOfWeekMask = daysOfWeekMask,
+    targetCount = targetCount,
+    intervalDays = intervalDays,
+    startDate = LocalDate.parse(startDate),
+    endDate = endDate?.let { LocalDate.parse(it) },
+)
+
+private fun ReminderEntity.toDomain() = HabitReminder(
+    id = id,
+    habitId = habitId,
+    isEnabled = isEnabled,
+    hour = hour,
+    minute = minute,
+    daysOfWeekMask = daysOfWeekMask,
+    message = message,
 )

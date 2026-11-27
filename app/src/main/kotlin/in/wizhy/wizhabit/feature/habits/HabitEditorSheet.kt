@@ -52,13 +52,19 @@ import `in`.wizhy.wizhabit.core.designsystem.theme.WizHabitTheme
 import `in`.wizhy.wizhabit.domain.model.Category
 import `in`.wizhy.wizhabit.domain.model.Habit
 import `in`.wizhy.wizhabit.domain.model.HabitCatalog
+import `in`.wizhy.wizhabit.domain.model.HabitSchedule
+import `in`.wizhy.wizhabit.domain.model.ScheduleType
 import `in`.wizhy.wizhabit.domain.model.TrackingType
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun HabitEditorSheet(
     existingHabit: Habit?,
+    existingSchedule: HabitSchedule?,
     categories: List<Category>,
     onCreateCustomCategory: (String, (Category) -> Unit) -> Unit,
     onSave: (
@@ -74,6 +80,10 @@ fun HabitEditorSheet(
         incrementValue: Double,
         startDate: LocalDate,
         endDate: LocalDate?,
+        scheduleType: ScheduleType,
+        daysOfWeekMask: Int,
+        scheduleTargetCount: Int,
+        intervalDays: Int,
     ) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -100,6 +110,18 @@ fun HabitEditorSheet(
     }
     var startDate by rememberSaveable { mutableStateOf(existingHabit?.startDate ?: LocalDate.now()) }
     var endDate by rememberSaveable { mutableStateOf(existingHabit?.endDate) }
+    var scheduleType by rememberSaveable {
+        mutableStateOf(existingSchedule?.scheduleType ?: ScheduleType.DAILY)
+    }
+    var daysOfWeekMask by rememberSaveable {
+        mutableStateOf(existingSchedule?.daysOfWeekMask ?: HabitSchedule.ALL_DAYS_MASK)
+    }
+    var scheduleTargetText by rememberSaveable {
+        mutableStateOf((existingSchedule?.targetCount ?: 3).toString())
+    }
+    var intervalDaysText by rememberSaveable {
+        mutableStateOf((existingSchedule?.intervalDays ?: 2).toString())
+    }
     var nameError by remember { mutableStateOf<String?>(null) }
     var showCustomCategoryDialog by remember { mutableStateOf(false) }
 
@@ -300,6 +322,73 @@ fun HabitEditorSheet(
 
             Column {
                 Text(
+                    text = "Schedule",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = WizHabitTheme.colors.textSecondary,
+                )
+                Spacer(modifier = Modifier.height(WizHabitSpacing.xs))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(WizHabitSpacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(WizHabitSpacing.xxs),
+                ) {
+                    ScheduleType.entries.forEach { type ->
+                        FilterChip(
+                            selected = scheduleType == type,
+                            onClick = { scheduleType = type },
+                            label = { Text(type.label) },
+                        )
+                    }
+                }
+                if (scheduleType == ScheduleType.WEEKDAYS || scheduleType == ScheduleType.CUSTOM) {
+                    Spacer(modifier = Modifier.height(WizHabitSpacing.xs))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        DayOfWeek.entries.forEach { day ->
+                            val bit = 1 shl (day.value - 1)
+                            val selected = (daysOfWeekMask and bit) != 0
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    val nextMask = daysOfWeekMask xor bit
+                                    if (nextMask != 0) daysOfWeekMask = nextMask
+                                },
+                                label = {
+                                    Text(day.getDisplayName(TextStyle.NARROW, Locale.getDefault()))
+                                },
+                            )
+                        }
+                    }
+                } else if (scheduleType == ScheduleType.TIMES_PER_WEEK || scheduleType == ScheduleType.TIMES_PER_MONTH) {
+                    Spacer(modifier = Modifier.height(WizHabitSpacing.xs))
+                    OutlinedTextField(
+                        value = scheduleTargetText,
+                        onValueChange = { scheduleTargetText = it },
+                        label = {
+                            Text(
+                                if (scheduleType == ScheduleType.TIMES_PER_WEEK) "Times per week" else "Times per month",
+                            )
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else if (scheduleType == ScheduleType.EVERY_N_DAYS) {
+                    Spacer(modifier = Modifier.height(WizHabitSpacing.xs))
+                    OutlinedTextField(
+                        value = intervalDaysText,
+                        onValueChange = { intervalDaysText = it },
+                        label = { Text("Repeat every N days") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            Column {
+                Text(
                     text = "Active Window",
                     style = MaterialTheme.typography.labelLarge,
                     color = WizHabitTheme.colors.textSecondary,
@@ -333,6 +422,8 @@ fun HabitEditorSheet(
                     }
                     val target = targetText.toDoubleOrNull()?.coerceAtLeast(0.1) ?: 1.0
                     val increment = incrementText.toDoubleOrNull()?.coerceAtLeast(0.1) ?: 1.0
+                    val scheduleTarget = scheduleTargetText.toIntOrNull()?.coerceAtLeast(1) ?: 3
+                    val intervalDays = intervalDaysText.toIntOrNull()?.coerceAtLeast(1) ?: 2
                     onSave(
                         existingHabit?.id,
                         name,
@@ -346,6 +437,10 @@ fun HabitEditorSheet(
                         increment,
                         startDate,
                         endDate,
+                        scheduleType,
+                        daysOfWeekMask,
+                        scheduleTarget,
+                        intervalDays,
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),

@@ -1,10 +1,10 @@
 package `in`.wizhy.wizhabit.domain.model
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -80,6 +80,8 @@ data class TodayHabitItem(
     val habit: Habit,
     val category: Category?,
     val log: HabitLog?,
+    val schedule: HabitSchedule? = null,
+    val periodProgress: PeriodProgress? = null,
 ) {
     val isCompleted: Boolean
         get() = log?.isCompleted == true
@@ -117,6 +119,8 @@ data class TodayDashboardState(
 data class HabitDetailData(
     val habit: Habit,
     val category: Category?,
+    val schedule: HabitSchedule? = null,
+    val reminders: List<HabitReminder> = emptyList(),
     val todayLog: HabitLog?,
     val todayEntries: List<HabitProgressEntry>,
     val recentLogs: List<HabitLog>,
@@ -127,7 +131,7 @@ object HabitCatalog {
     val iconOptions: List<Pair<String, ImageVector>> = listOf(
         "check" to Icons.Rounded.CheckCircle,
         "water" to Icons.Rounded.WaterDrop,
-        "run" to Icons.Rounded.DirectionsRun,
+        "run" to Icons.AutoMirrored.Rounded.DirectionsRun,
         "fitness" to Icons.Rounded.FitnessCenter,
         "book" to Icons.Rounded.AutoStories,
         "mind" to Icons.Rounded.SelfImprovement,

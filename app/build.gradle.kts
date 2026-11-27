@@ -89,6 +89,9 @@ dependencies {
   implementation(libs.androidx.room.ktx)
   ksp(libs.androidx.room.compiler)
   testImplementation(libs.androidx.room.testing)
+
+  // WorkManager
+  implementation(libs.androidx.work.runtime.ktx)
 }
 
 ksp {

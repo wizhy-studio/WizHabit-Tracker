@@ -13,6 +13,9 @@ interface HabitLogDao {
     @Query("SELECT * FROM habit_logs WHERE date = :date")
     fun observeLogsForDate(date: String): Flow<List<HabitLogEntity>>
 
+    @Query("SELECT * FROM habit_logs WHERE date >= :startDate AND date <= :endDate")
+    fun observeLogsInRange(startDate: String, endDate: String): Flow<List<HabitLogEntity>>
+
     @Query("SELECT * FROM habit_logs WHERE habitId = :habitId ORDER BY date DESC")
     fun observeLogsForHabit(habitId: String): Flow<List<HabitLogEntity>>
 

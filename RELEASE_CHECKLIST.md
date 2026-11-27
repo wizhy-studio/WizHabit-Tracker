@@ -4,7 +4,7 @@
 - [x] **Phase 0:** Project Audit and Setup
 - [x] **Phase 1:** Visual Foundation and Application Shell
 - [x] **Phase 2:** Today Dashboard and Habit Management
-- [ ] **Phase 3:** Flexible Scheduling and Notifications
+- [x] **Phase 3:** Flexible Scheduling and Notifications
 - [ ] **Phase 4:** Calendar and Habit History
 - [ ] **Phase 5:** Streak Engine, Points and Analytics
 - [ ] **Phase 6:** Profile, Achievements and Rewards

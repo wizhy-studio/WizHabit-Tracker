@@ -1,5 +1,13 @@
 # WizHabit — QA Report
 
+## Phase 3 — Flexible Scheduling and Notifications (2026-11-27)
+| Check | Status | Notes |
+|---|---|---|
+| Debug APK Build (`.\gradlew.bat assembleDebug`) | PASS | Room v2 + `MIGRATION_1_2` + WorkManager `2.12.0` + schema `2.json` |
+| JVM Unit Tests (`.\gradlew.bat testDebugUnitTest`) | PASS | `Phase1DesignAndNavigationTest`, `Phase2HabitModelTest`, `ScheduleEvaluatorTest` passed |
+| Instrumented Test Compilation (`compileDebugAndroidTestKotlin`) | PASS | `HabitRepositoryTest` (with reminder tests) + `WizHabitShellTest` compiled |
+| Instrumented / Device Notification Execution | NOT TESTED | No emulator/device attached in Phase 3 |
+
 ## Phase 2 — Today Dashboard and Habit Management (2026-11-27)
 | Check | Status | Notes |
 |---|---|---|

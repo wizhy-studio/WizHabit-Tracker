@@ -5,6 +5,10 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import `in`.wizhy.wizhabit.core.database.WizHabitDatabase
+import `in`.wizhy.wizhabit.core.notifications.ReminderController
+import `in`.wizhy.wizhabit.domain.model.HabitReminder
+import `in`.wizhy.wizhabit.domain.model.HabitSchedule
+import `in`.wizhy.wizhabit.domain.model.ScheduleType
 import `in`.wizhy.wizhabit.domain.model.TrackingType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -17,13 +21,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.DayOfWeek
 import java.time.LocalDate
 
 @RunWith(AndroidJUnit4::class)
 class HabitRepositoryTest {
     private lateinit var database: WizHabitDatabase
     private lateinit var repository: HabitRepository
-    private val today = LocalDate.of(2026, 11, 27)
+    private val scheduledIds = mutableListOf<String>()
+    private val cancelledIds = mutableListOf<String>()
+    private val today = LocalDate.of(2026, 11, 27) // Friday
 
     @Before
     fun setUp() {
@@ -31,7 +38,20 @@ class HabitRepositoryTest {
         database = Room.inMemoryDatabaseBuilder(context, WizHabitDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        repository = HabitRepository(database)
+        scheduledIds.clear()
+        cancelledIds.clear()
+        val fakeController = object : ReminderController {
+            override fun schedule(reminder: HabitReminder) {
+                scheduledIds.add(reminder.id)
+            }
+            override fun cancel(reminderId: String) {
+                cancelledIds.add(reminderId)
+            }
+            override fun cancelAll(reminderIds: List<String>) {
+                cancelledIds.addAll(reminderIds)
+            }
+        }
+        repository = HabitRepository(database, fakeController)
         runBlocking { repository.ensureDefaultCategoriesSeeded() }
     }
 
@@ -136,5 +156,43 @@ class HabitRepositoryTest {
         repository.deleteHabit(id, deleteHistory = false)
         assertNull(repository.getHabitById(id))
         assertNotNull(database.habitLogDao().getLog(id, today.toString()))
+    }
+
+    @Test
+    fun reminders_scheduleAndCancelOnToggleArchiveAndDelete() = runBlocking {
+        val habitId = repository.saveHabit(
+            existingHabitId = null,
+            name = "Stretch",
+            description = "",
+            categoryId = "cat_fitness",
+            iconKey = "fitness",
+            colorHex = 0xFFC96A4BL,
+            trackingType = TrackingType.BINARY,
+            targetValue = 1.0,
+            unit = "",
+            incrementValue = 1.0,
+            startDate = today,
+            endDate = null,
+            scheduleType = ScheduleType.WEEKDAYS,
+            daysOfWeekMask = HabitSchedule.maskForDays(setOf(DayOfWeek.FRIDAY)),
+        )
+
+        val reminder = repository.saveReminder(
+            habitId = habitId,
+            hour = 7,
+            minute = 0,
+            daysOfWeekMask = HabitSchedule.ALL_DAYS_MASK,
+            message = "Morning stretch",
+        )
+        assertTrue(scheduledIds.contains(reminder.id))
+
+        repository.toggleReminderEnabled(reminder.id)
+        assertTrue(cancelledIds.contains(reminder.id))
+
+        repository.toggleReminderEnabled(reminder.id)
+        assertEquals(2, scheduledIds.count { it == reminder.id })
+
+        repository.archiveHabit(habitId)
+        assertTrue(cancelledIds.count { it == reminder.id } >= 2)
     }
 }

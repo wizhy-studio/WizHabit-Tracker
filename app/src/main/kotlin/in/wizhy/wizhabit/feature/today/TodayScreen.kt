@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.ArrowDownward
@@ -25,7 +26,6 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -402,6 +402,13 @@ private fun TodayHabitCard(
                     horizontalArrangement = Arrangement.spacedBy(WizHabitSpacing.xs),
                 ) {
                     item.category?.let { CategoryPill(label = it.name) }
+                    item.periodProgress?.let { period ->
+                        Text(
+                            text = "${period.completedCount}/${period.targetCount} ${period.periodLabel}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            color = if (period.isTargetMet) WizHabitTheme.colors.success else WizHabitTheme.colors.primary,
+                        )
+                    }
                     if (habit.trackingType == TrackingType.MEASURABLE) {
                         Text(
                             text = "${HabitCatalog.formatQuantity(item.currentProgress)} / ${HabitCatalog.formatQuantity(habit.targetValue)} ${habit.unit}",
@@ -441,7 +448,7 @@ private fun TodayHabitCard(
                     if (item.currentProgress > 0.0) {
                         IconButton(onClick = onUndoLast, modifier = Modifier.size(40.dp)) {
                             Icon(
-                                imageVector = Icons.Rounded.Undo,
+                                imageVector = Icons.AutoMirrored.Rounded.Undo,
                                 contentDescription = "Undo last ${habit.name} entry",
                                 tint = WizHabitTheme.colors.textSecondary,
                                 modifier = Modifier.size(18.dp),
